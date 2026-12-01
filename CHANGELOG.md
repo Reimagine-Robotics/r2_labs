@@ -9,6 +9,13 @@ hand. Contributors record changes by adding a fragment on their PR (`changie new
 or the `/changelog` command).
 
 
+## v0.43.0 - 2026-11-30
+### Backend
+#### Added
+* Stop visual trajectory replay when the arm's sensed path strays from the recorded sensed path, and name which path strayed in the failure message.
+#### Changed
+* Record sensed joint positions in visual trajectories' joint_positions; commanded positions are kept in commanded_joint_positions, which replay follows.
+
 ## v0.42.0 - 2026-11-26
 ### SDK
 #### Added
