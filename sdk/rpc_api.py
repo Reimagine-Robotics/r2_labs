@@ -617,11 +617,19 @@ class TrajectoryLibraryEntry:
   # purposes.
   trajectory_init: np.ndarray
 
-  # The actual trajectory, a series of robot arm/gripper configurations through
-  # time. The shape of this tensor is [N, D] where N is the time dimension. For
-  # joint trajectory types each row is [arm joints, gripper]; for the TCP
-  # trajectory type it is [x, y, z, qw, qx, qy, qz, gripper].
+  # The commanded trajectory, a series of robot arm/gripper configurations
+  # through time. The shape of this tensor is [N, D] where N is the time
+  # dimension. For joint trajectory types each row is [arm joints, gripper]; for
+  # the TCP trajectory type it is [x, y, z, qw, qx, qy, qz, gripper].
   trajectory_data: np.ndarray
+
+  # The sensed trajectory that the robot arm/gripper goes through in time. The
+  # shape of this tensor is the same as trajectory_data [N,D], where N is the
+  # time dimension and D is either [arm joints, gripper] or [tcp pose, gripper]
+  # None value is for trajectories recorded pre the commit that this field was
+  # introduced as the sensed data was previously not recorded and shouldn't be
+  # backfilled for correctness reasons.
+  sensed_trajectory_data: np.ndarray | None
 
   # The source of the joint data used to record this trajectory.
   trajectory_source: TrajectorySource
