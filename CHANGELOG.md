@@ -9,6 +9,19 @@ hand. Contributors record changes by adding a fragment on their PR (`changie new
 or the `/changelog` command).
 
 
+## v0.44.0 - 2026-12-02
+### SDK
+#### Breaking
+* Record the robot's sensed arm and gripper positions alongside the commanded positions when recording trajectories, and expose them as TrajectoryLibraryEntry.sensed_trajectory_data (None for trajectories recorded earlier). TrajectoryLibraryEntry now requires a sensed_trajectory_data argument.
+#### Changed
+* A visual trajectory replay's path limit (max_dtw_path_cost) now defaults to a per-robot setting in the robot's config. Pass a value to override it, or float("inf") for no limit.
+### Extension
+#### Fixed
+* Put the arm in Teach mode while capturing a new object, and return it to Ready after capture.
+### Backend
+#### Fixed
+* Fix wait_for_object timing out by using the calibrated wrist camera pose
+
 ## v0.43.0 - 2026-11-30
 ### Backend
 #### Added
