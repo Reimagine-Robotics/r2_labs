@@ -2442,6 +2442,10 @@ DEFAULT_MAX_CONSECUTIVE_MISSED_MATCHES: int | None = None
 # the default speed.
 DEFAULT_GO_TO_TIMEOUT_SECONDS = 10.0
 
+# The path limit of a visual trajectory replay on a robot whose config sets no
+# other. See `VisualTrajectoryMotionQuery.max_dtw_path_cost`.
+DEFAULT_MAX_DTW_PATH_COST = 0.03
+
 
 def go_to_timeout_from_duration(go_to_duration: float) -> float:
   """The timeout for a go-to given a deprecated `go_to_duration`.
@@ -2705,12 +2709,14 @@ class VisualTrajectoryMotionQuery:
       recorded wrist poses, aligned by dynamic time warping and averaged over
       the replay steps so far. Recorded frames a replay step passes over are not
       charged, so the cost is comparable between taught and steady pacing.
-      Checked every step; higher values are less strict. Orientation error
-      counts as the arc swept by the tool tip, taken as 14cm from the wrist,
-      so 1 deg counts as ~2.4mm. Position and orientation errors add in
-      quadrature: the default 0.03 allows 3cm of position error alone, ~12.3
-      deg of orientation error alone, or ~2.1cm and ~8.7 deg together. 0.001
-      allows 1mm or ~0.4 deg; 0.1 allows 10cm or ~41 deg.
+      Checked every step; higher values are less strict, and float("inf")
+      never stops the replay. None uses the robot's configured limit,
+      `DEFAULT_MAX_DTW_PATH_COST` unless its config sets another. Orientation
+      error counts as the arc swept by the tool tip, taken as 14cm from the
+      wrist, so 1 deg counts as ~2.4mm. Position and orientation errors add in
+      quadrature: 0.03 allows 3cm of position error alone, ~12.3 deg of
+      orientation error alone, or ~2.1cm and ~8.7 deg together. 0.001 allows
+      1mm or ~0.4 deg; 0.1 allows 10cm or ~41 deg.
     max_consecutive_missed_matches: Number of consecutive visual matching
       attempts with no correspondences at which the motion fails. None allows
       the motion to continue open-loop until the reference is visible again.
@@ -2760,7 +2766,7 @@ class VisualTrajectoryMotionQuery:
 
   max_linear_error: float = 0.05
   max_angular_error: float = 0.2
-  max_dtw_path_cost: float = 0.03
+  max_dtw_path_cost: float | None = None
   max_consecutive_missed_matches: int | None = (
       DEFAULT_MAX_CONSECUTIVE_MISSED_MATCHES
   )
@@ -2789,7 +2795,9 @@ class VisualTrajectoryMotionQuery:
         and self.max_consecutive_missed_matches <= 0
     ):
       raise ValueError("max_consecutive_missed_matches must be positive.")
-    if math.isnan(self.max_dtw_path_cost) or self.max_dtw_path_cost < 0.0:
+    if self.max_dtw_path_cost is not None and (
+        math.isnan(self.max_dtw_path_cost) or self.max_dtw_path_cost < 0.0
+    ):
       raise ValueError("max_dtw_path_cost must be non-negative.")
     self.go_to_timeout_seconds = _go_to_timeout(
         "go_to_duration", self.go_to_duration, self.go_to_timeout_seconds

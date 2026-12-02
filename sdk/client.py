@@ -2825,7 +2825,7 @@ class BehaviourClient:
       motion_type: rpc_api.TrajectoryMotionType = rpc_api.TrajectoryMotionType.FULL,
       max_linear_error: float = 0.05,
       max_angular_error: float = 0.2,
-      max_dtw_path_cost: float = 0.03,
+      max_dtw_path_cost: float | None = None,
       max_consecutive_missed_matches: int | None = (
           rpc_api.DEFAULT_MAX_CONSECUTIVE_MISSED_MATCHES
       ),
@@ -3252,7 +3252,7 @@ class BehaviourClient:
           rpc_api.VisualTrajectoryRgbMaskType.CROP_TO_MASK
       ),
       do_pcl: bool = False,
-      max_dtw_path_cost: float = 0.03,
+      max_dtw_path_cost: float | None = None,
       max_applied_force: float | None = None,
   ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
     """#public Enqueue visual trajectory motion and return a future.
@@ -3291,8 +3291,9 @@ class BehaviourClient:
         matching.
       do_pcl: Whether to refine UFM matches with point cloud matching.
       max_dtw_path_cost: Maximum mean distance in metres between the replayed
-        and recorded wrist poses before a FULL replay is stopped. See
-        `rpc_api.VisualTrajectoryMotionQuery`.
+        and recorded wrist poses before a FULL replay is stopped, or
+        float("inf") to never stop it. None uses the robot's configured limit.
+        See `rpc_api.VisualTrajectoryMotionQuery`.
       max_applied_force: Force in newtons at the tool centre point, on any world
         axis relative to the start of the motion, held for three arm readings,
         above which the motion stops and fails with AppliedForceLimitError. A
