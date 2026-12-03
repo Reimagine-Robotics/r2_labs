@@ -2972,6 +2972,21 @@ class BehaviourClient:
     assert isinstance(result, rpc_api.BehaviourInitiatedResponse)
     return result
 
+  def initiate_online_skill_behavior(
+      self,
+      query: rpc_api.OnlineSkillBehaviorQuery,
+  ) -> rpc_api.BehaviourInitiatedResponse:
+    """Initiates a learned behavior. Returns immediately with ticket_id.
+
+    Args:
+      query: Query containing the behavior name.
+    """
+    result = _rpc_call(
+        self._get_rpc_client(), "behaviour.online_skill_behavior", query
+    )
+    assert isinstance(result, rpc_api.BehaviourInitiatedResponse)
+    return result
+
   def initiate_execute_learned_behavior(
       self,
       query: rpc_api.ExecuteLearnedBehaviorQuery,
@@ -3423,6 +3438,26 @@ class BehaviourClient:
         timeout=timeout,
         arm=arm,
         behaviour_type="go_to_pose",
+    )
+
+  def online_skill_behavior(
+      self,
+      query: rpc_api.OnlineSkillBehaviorQuery,
+      timeout: float | None = None,
+      arm: sdk_futures.ArmSide = sdk_futures.ArmSide.LEFT,
+  ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
+    """#public Enqueue execution of a learned behavior and return a future.
+
+    Args:
+      query: Query containing the behavior name.
+      timeout: Maximum seconds to wait for completion, or None for no limit.
+      arm: Which arm this behaviour requires.
+    """
+    return self._submit_behaviour(
+        lambda: self.initiate_online_skill_behavior(query),
+        timeout=timeout,
+        arm=arm,
+        behaviour_type="online_skill_behavior",
     )
 
   def execute_learned_behavior(

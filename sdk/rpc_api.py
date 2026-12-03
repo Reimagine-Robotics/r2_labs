@@ -2895,6 +2895,12 @@ class GoToPoseQuery:
   rotation_tolerance: float | None = None
 
 
+@dataclasses.dataclass
+class OnlineSkillBehaviorQuery:
+  skill_name: str = ""
+  timeout_seconds: float | None = None
+
+
 class InferenceSeedBehavior(enum.Enum):
   """Mode for random seed generation in inference.
 
