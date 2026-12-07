@@ -2974,13 +2974,23 @@ class BehaviourClient:
 
   def initiate_online_skill_behavior(
       self,
-      query: rpc_api.OnlineSkillBehaviorQuery,
+      skill_name: str = "",
+      skill_timeout_seconds: float | None = None,
+      enable_training: bool = True,
+      enable_override: bool = True,
   ) -> rpc_api.BehaviourInitiatedResponse:
     """Initiates a learned behavior. Returns immediately with ticket_id.
 
     Args:
       query: Query containing the behavior name.
     """
+    query = rpc_api.OnlineSkillBehaviorQuery(
+        skill_name=skill_name,
+        skill_timeout_seconds=skill_timeout_seconds,
+        enable_training=enable_training,
+        enable_override=enable_override,
+    )
+
     result = _rpc_call(
         self._get_rpc_client(), "behaviour.online_skill_behavior", query
     )
@@ -3442,7 +3452,10 @@ class BehaviourClient:
 
   def online_skill_behavior(
       self,
-      query: rpc_api.OnlineSkillBehaviorQuery,
+      skill_name: str = "",
+      skill_timeout_seconds: float | None = None,
+      enable_training: bool = True,
+      enable_override: bool = True,
       timeout: float | None = None,
       arm: sdk_futures.ArmSide = sdk_futures.ArmSide.LEFT,
   ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
@@ -3454,7 +3467,12 @@ class BehaviourClient:
       arm: Which arm this behaviour requires.
     """
     return self._submit_behaviour(
-        lambda: self.initiate_online_skill_behavior(query),
+        lambda: self.initiate_online_skill_behavior(
+            skill_name=skill_name,
+            skill_timeout_seconds=skill_timeout_seconds,
+            enable_training=enable_training,
+            enable_override=enable_override,
+        ),
         timeout=timeout,
         arm=arm,
         behaviour_type="online_skill_behavior",

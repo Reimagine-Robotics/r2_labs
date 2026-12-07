@@ -2898,7 +2898,9 @@ class GoToPoseQuery:
 @dataclasses.dataclass
 class OnlineSkillBehaviorQuery:
   skill_name: str = ""
-  timeout_seconds: float | None = None
+  skill_timeout_seconds: float | None = None
+  enable_training: bool = True
+  enable_override: bool = True
 
 
 class InferenceSeedBehavior(enum.Enum):
