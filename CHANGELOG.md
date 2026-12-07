@@ -9,6 +9,16 @@ hand. Contributors record changes by adding a fragment on their PR (`changie new
 or the `/changelog` command).
 
 
+## v0.45.0 - 2026-12-07
+### Extension
+#### Breaking
+* Require VS Code 1.123 or later.
+#### Added
+* Press Enter in a dialog to click its highlighted button, such as Save, Next, Duplicate or Execute. Delete and other destructive confirmations still need a click.
+### Backend
+#### Added
+* Initial experimental online skill learning.
+
 ## v0.44.0 - 2026-12-02
 ### SDK
 #### Breaking
