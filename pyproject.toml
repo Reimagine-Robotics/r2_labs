@@ -19,7 +19,8 @@ dependencies = [
 
 [project.optional-dependencies]
 sentry = ["sentry-sdk[loguru]>=2.0.0"]
-mcp = ["mcp>=1.26.0", "Pillow"]
+# mcp_server is written against the 1.x FastMCP API; 2.x renamed it to MCPServer.
+mcp = ["mcp>=1.26.0,<2", "Pillow"]
 
 [project.scripts]
 r2-mcp = "r2_labs.mcp_server.server:main"
