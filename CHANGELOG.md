@@ -9,6 +9,12 @@ hand. Contributors record changes by adding a fragment on their PR (`changie new
 or the `/changelog` command).
 
 
+## v0.45.1 - 2026-12-10
+### Backend
+#### Fixed
+* The VT match tab of the capture-time Rerun recording clears the last match, and the matched object's points in the base frame, once a visual trajectory has no object left to match, instead of keeping them until the trajectory ends.
+* Visual trajectories now more reliably turn a held tool to match how it was held in the recording.
+
 ## v0.45.0 - 2026-12-07
 ### Extension
 #### Breaking
