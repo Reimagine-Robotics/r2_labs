@@ -1828,6 +1828,8 @@ class SegmentVisualRecordingQuery:
     negative_points: Points not on the object as list of [N, 3] int32 (T, Y, X).
     subsample: Keep every Nth frame for segmentation. 1 = all frames.
     mode: Segmentation method — "sam2" or "depth".
+    name: Saved trajectory the caller is segmenting. When set, the request
+      fails if the buffer now holds a different trajectory or a new recording.
   """
 
   positive_points: list[np.ndarray]
@@ -1836,6 +1838,7 @@ class SegmentVisualRecordingQuery:
   start_frame: int | None = None
   end_frame: int | None = None
   mode: SegmentationMode = "sam2"
+  name: str | None = None
 
 
 @dataclasses.dataclass

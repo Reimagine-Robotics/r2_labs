@@ -819,6 +819,7 @@ class VisualRecordingClient:
       end_frame: int | None = None,
       mode: rpc_api.SegmentationMode = "sam2",
       timeout: int = 180000,
+      name: str | None = None,
   ) -> rpc_api.SegmentVisualRecordingResponse:
     """#public Run segmentation on the recorded frames (server-side).
 
@@ -832,6 +833,9 @@ class VisualRecordingClient:
       end_frame: Optional last frame index to process (inclusive).
       mode: Segmentation mode — "sam2" or "depth".
       timeout: RPC timeout in milliseconds.
+      name: Optional saved trajectory you loaded with load_from_saved(). When
+        set, the call fails instead of segmenting if the buffer now holds a
+        different trajectory or a new recording.
 
     Returns:
       Response with segmentation_mask [T, H, W] bool array.
@@ -843,6 +847,7 @@ class VisualRecordingClient:
         start_frame=start_frame,
         end_frame=end_frame,
         mode=mode,
+        name=name,
     )
     result = _rpc_call(
         self._rpc_client,
