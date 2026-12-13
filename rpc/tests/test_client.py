@@ -1,9 +1,11 @@
 """Client response and timeout behavior against the synchronous server."""
 
 import concurrent.futures
+import contextlib
 import pickle
 import threading
-from collections.abc import Iterator
+import weakref
+from collections.abc import Callable, Iterator
 
 import pytest
 import zmq
@@ -12,19 +14,17 @@ from r2_labs.rpc import client as rpc_client
 from r2_labs.rpc import server as rpc_server
 
 
-@pytest.fixture
-def endpoint() -> Iterator[str]:
+@contextlib.contextmanager
+def _serving(*handlers: Callable[..., bytes]) -> Iterator[str]:
   ready: concurrent.futures.Future[rpc_server.BaseServer] = (
       concurrent.futures.Future()
   )
 
-  def echo(data: bytes) -> bytes:
-    return data
-
   def serve() -> None:
     with zmq.Context() as context:
       server = rpc_server.BaseServer(0, context)
-      server.register_fn(echo)
+      for handler in handlers:
+        server.register_fn(handler)
       ready.set_result(server)
       server.run()
 
@@ -36,6 +36,15 @@ def endpoint() -> Iterator[str]:
     finally:
       server.stop()
       serving.result(timeout=5.0)
+
+
+@pytest.fixture
+def endpoint() -> Iterator[str]:
+  def echo(data: bytes) -> bytes:
+    return data
+
+  with _serving(echo) as address:
+    yield address
 
 
 @pytest.mark.parametrize("compressed", [False, True])
@@ -100,3 +109,27 @@ def test_timeout_override_restores_unlimited_default(
       release.set()
       server.stop()
       serving.result(timeout=5.0)
+
+
+class _Payload:
+  """Stands in for something large a handler holds, such as video frames."""
+
+
+def test_a_failed_handler_frees_what_it_referenced() -> None:
+  payload_refs: list[weakref.ref[_Payload]] = []
+
+  def fail() -> bytes:
+    payload = _Payload()
+    payload_refs.append(weakref.ref(payload))
+    try:
+      raise KeyError("lookup failed")
+    except KeyError as error:
+      raise RuntimeError("handler failed") from error
+
+  with _serving(fail) as address:
+    client = rpc_client.BaseClient(address, timeout=2000)
+    with pytest.raises(rpc_client.RpcRemoteError, match="handler failed"):
+      client("fail")
+    # The server is waiting for its next request, so nothing of the failed
+    # call should still be referenced.
+    assert payload_refs[0]() is None

@@ -80,6 +80,19 @@ class RpcError:
   message: str
 
 
+def _drop_tracebacks(error: BaseException) -> None:
+  """Drop the tracebacks of `error` and every error it chains to."""
+  pending: list[BaseException | None] = [error]
+  seen: set[int] = set()
+  while pending:
+    current = pending.pop()
+    if current is None or id(current) in seen:
+      continue
+    seen.add(id(current))
+    current.__traceback__ = None
+    pending += [current.__cause__, current.__context__]
+
+
 class BaseServer:
   """ZMQ-based RPC server using REQ/REP pattern.
 
@@ -148,52 +161,67 @@ class BaseServer:
           pass
         if self._stop_requested:
           break
-      message = self._socket.recv()
-      # Busy time spans request receipt to reply-ready, so decompression,
-      # dispatch, and reply compression all count as server time rather than
-      # leaking into the client's overhead measurement.
-      t_busy_start = time.perf_counter()
-      args = pickle.loads(message)
-      assert isinstance(args, RpcArgs)
+      self._serve_request(backlogged)
 
-      fn_args = args.fn_args
-      if args.use_compression and fn_args is not None:
-        fn_args = zstd.decompress(fn_args)
+  def _serve_request(self, backlogged: bool) -> None:
+    """Receive one request, run its handler and send the reply.
 
-      t_start = time.perf_counter()
-      try:
-        if fn_args is None:
-          result = self._fn_registry[args.fn_name]()
-        else:
-          result = self._fn_registry[args.fn_name](fn_args)
-      except Exception as e:
-        log.exception("RPC handler {} raised exception", args.fn_name)
-        result = pickle.dumps(RpcError(str(e)))
-      finally:
-        elapsed = time.perf_counter() - t_start
-        _HANDLER_DURATION.labels(handler=args.fn_name).observe(elapsed)
-        _SERVER_REQUESTS.labels(handler=args.fn_name).inc()
-        if backlogged:
-          _SERVER_BACKLOGGED_REQUESTS.labels(handler=args.fn_name).inc()
-        if elapsed > SLOW_HANDLER_THRESHOLD_S:
-          log.warning(
-              "RPC handler {} took {:.3f}s (>{:.1f}s threshold); blocks"
-              " other handlers and may cause client-side timeouts.",
-              args.fn_name,
-              elapsed,
-              SLOW_HANDLER_THRESHOLD_S,
-          )
+    Kept out of `run` so nothing from a request outlives it: anything that
+    reads a frame's locals, such as logging an exception, leaves a snapshot of
+    them on the frame, and `run`'s frame never returns.
+    """
+    message = self._socket.recv()
+    # Busy time spans request receipt to reply-ready, so decompression,
+    # dispatch, and reply compression all count as server time rather than
+    # leaking into the client's overhead measurement.
+    t_busy_start = time.perf_counter()
+    args = pickle.loads(message)
+    assert isinstance(args, RpcArgs)
 
-      if args.use_compression:
-        result = zstd.compress(result, ZSTD_COMPRESSION_LEVEL)
+    fn_args = args.fn_args
+    if args.use_compression and fn_args is not None:
+      fn_args = zstd.decompress(fn_args)
 
-      # getattr rather than attribute access: an old client's pickled RpcArgs
-      # predates the field, and dataclass defaults don't apply on unpickle.
-      if getattr(args, "return_busy_time", False):
-        busy_seconds = time.perf_counter() - t_busy_start
-        self._socket.send_multipart([result, struct.pack("<d", busy_seconds)])
+    t_start = time.perf_counter()
+    try:
+      if fn_args is None:
+        result = self._fn_registry[args.fn_name]()
       else:
-        self._socket.send(result)
+        result = self._fn_registry[args.fn_name](fn_args)
+    except Exception as e:
+      log.exception("RPC handler {} raised exception", args.fn_name)
+      result = pickle.dumps(RpcError(str(e)))
+      # Logging and Sentry read each frame's locals, which on Python 3.12
+      # leaves a snapshot holding `e` on this frame, and the tracebacks of `e`
+      # and the errors it chains to lead back here. Breaking those cycles frees
+      # whatever the failed handler referenced, such as a whole video, when
+      # this method returns rather than whenever garbage collection next runs.
+      _drop_tracebacks(e)
+    finally:
+      elapsed = time.perf_counter() - t_start
+      _HANDLER_DURATION.labels(handler=args.fn_name).observe(elapsed)
+      _SERVER_REQUESTS.labels(handler=args.fn_name).inc()
+      if backlogged:
+        _SERVER_BACKLOGGED_REQUESTS.labels(handler=args.fn_name).inc()
+      if elapsed > SLOW_HANDLER_THRESHOLD_S:
+        log.warning(
+            "RPC handler {} took {:.3f}s (>{:.1f}s threshold); blocks"
+            " other handlers and may cause client-side timeouts.",
+            args.fn_name,
+            elapsed,
+            SLOW_HANDLER_THRESHOLD_S,
+        )
+
+    if args.use_compression:
+      result = zstd.compress(result, ZSTD_COMPRESSION_LEVEL)
+
+    # getattr rather than attribute access: an old client's pickled RpcArgs
+    # predates the field, and dataclass defaults don't apply on unpickle.
+    if getattr(args, "return_busy_time", False):
+      busy_seconds = time.perf_counter() - t_busy_start
+      self._socket.send_multipart([result, struct.pack("<d", busy_seconds)])
+    else:
+      self._socket.send(result)
 
   def _ping(self) -> bytes:
     """Handle ping requests for server health checks.
