@@ -180,6 +180,10 @@ class BaseClient:
     if profile:
       t0 = time.perf_counter()
     message = pickle.dumps(rpc_args)
+    # Replies can take minutes, e.g. segmenting a long video. Keep only the
+    # message, and drop that once sent, rather than holding every copy of the
+    # request until the reply arrives.
+    del data, rpc_args
     if profile:
       t_wrap = time.perf_counter() - t0
 
@@ -200,6 +204,7 @@ class BaseClient:
         t0 = time.perf_counter()
       t_exchange_start = time.perf_counter()
       sock.send(message)
+      del message
       if profile:
         t_send = time.perf_counter() - t0
         t0 = time.perf_counter()
