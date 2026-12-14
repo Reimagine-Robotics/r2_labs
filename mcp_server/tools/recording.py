@@ -4,8 +4,7 @@ import json
 
 from mcp.server.fastmcp import Context
 
-from r2_labs.mcp_server import serialization
-from r2_labs.mcp_server import server
+from r2_labs.mcp_server import serialization, server
 from r2_labs.sdk import rpc_api
 
 # --- trajectory recording ---

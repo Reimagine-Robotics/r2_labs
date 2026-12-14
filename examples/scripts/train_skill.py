@@ -14,14 +14,13 @@ Example:
 
 import time
 
-from absl import app, flags
 import dotenv
+from absl import app, flags
 from loguru import logger as log
 
 from r2_labs.rpc import client as rpc_client
 from r2_labs.sdk import client as sdk_client
 from r2_labs.sdk import rpc_api
-
 
 FLAGS = flags.FLAGS
 

@@ -727,11 +727,12 @@ class SkillTrainingProgressWidget(_BaseProgressWidget):
     w = self._widgets
 
     # Use object-oriented API to avoid pyplot auto-display issues
-    from matplotlib.figure import Figure
-    from matplotlib.backends.backend_agg import FigureCanvasAgg
-    import matplotlib as mpl
-    import io
     import base64
+    import io
+
+    import matplotlib as mpl
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
 
     # Set font settings before creating figure
     mpl.rcParams["font.family"] = "sans-serif"
