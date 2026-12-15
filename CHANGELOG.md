@@ -9,6 +9,26 @@ hand. Contributors record changes by adding a fragment on their PR (`changie new
 or the `/changelog` command).
 
 
+## v0.46.0 - 2026-12-15
+### SDK
+#### Added
+* `segment_recording()` takes an optional `name` of the trajectory loaded with `load_from_saved()`, and fails instead of segmenting if the buffer now holds a different trajectory or a new recording.
+### Extension
+#### Changed
+* Visual trajectory recordings now stop automatically after 65 seconds instead of 5 minutes, keeping their memory use within what a robot can handle.
+* Running a motion from the IDE places far less load on the robot server, and the IDE notices a motion has finished as soon as the robot reports it.
+### Backend
+#### Breaking
+* Dagger lifecycle management has been removed, so clients that try to use the old Dagger functionality will fail.
+#### Added
+* Record the camera calibration (intrinsics and wrist-to-camera extrinsic) used to capture each visual trajectory and visual pose
+#### Changed
+* Keep recording through a lost SpaceMouse reading instead of discarding the episode; starting an episode still needs a working SpaceMouse.
+* Replay visual trajectories and poses using the wrist-camera calibration they were recorded with, so a recording taught on one arm replays correctly on another.
+* Replay visual trajectories and poses using the camera intrinsics they were recorded with, so a recording replays correctly through a camera of a different resolution.
+#### Fixed
+* Annotating visual trajectories uses less memory on the robot, and segmenting no longer runs on the wrong trajectory when a different one was opened elsewhere.
+
 ## v0.45.1 - 2026-12-10
 ### Backend
 #### Fixed
