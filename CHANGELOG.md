@@ -9,6 +9,12 @@ hand. Contributors record changes by adding a fragment on their PR (`changie new
 or the `/changelog` command).
 
 
+## v0.47.0 - 2026-12-15
+### Backend
+#### Changed
+* Labelling a tool on a visual trajectory with `add_tool` or `delete_tool` now explains a refusal: it names the rule that was broken, the offending frame range or object id, the valid range, the objects the trajectory has, and that frame indices count the full recorded trajectory rather than the trimmed view.
+* A visual trajectory replay that cannot locate its object because too few matched points agree says how many agreed, of how many, and how many it needs.
+
 ## v0.46.0 - 2026-12-15
 ### SDK
 #### Added
