@@ -329,6 +329,7 @@ _VISUAL_INITIATE_FN = "behaviour.visual_trajectory_motion"
 def _visual_motion_report() -> rpc_api.VisualMotionReport:
   return rpc_api.VisualMotionReport(
       outcome_counts={rpc_api.VisualMatchOutcome.LOW_CONFIDENCE: 1},
+      max_dtw_path_cost=0.03,
   )
 
 
@@ -339,6 +340,7 @@ def _visual_ticket_status(
   server stores it: plain dicts with enums by name."""
   report = {
       "outcome_counts": {"LOW_CONFIDENCE": 1},
+      "max_dtw_path_cost": 0.03,
   }
   return rpc_api.TicketStatusResponse(
       info=rpc_api.TicketInfo(

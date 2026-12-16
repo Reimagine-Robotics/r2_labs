@@ -2721,6 +2721,13 @@ class VisualMotionReport:
       used, during which the motion ran open-loop.
     unapplied_run_at_end: How many object matches in a row could not be used
       when the motion ended; above 0 it ended open-loop.
+    max_dtw_path_cost: The path cost above which a replay stops. None for a
+      go-to.
+    peak_commanded_path_cost: The highest mean distance in metres between the
+      commanded path and the recording's, over the replay. None when no step
+      was compared.
+    peak_sensed_path_cost: The same for the sensed path, None when the
+      recording has no sensed joints.
     go_to_start: The report of the move to the start that preceded a replay.
       When that move fails the replay does not run, and this is the only part
       filled in.
@@ -2734,6 +2741,9 @@ class VisualMotionReport:
   )
   longest_unapplied_run: int = 0
   unapplied_run_at_end: int = 0
+  max_dtw_path_cost: float | None = None
+  peak_commanded_path_cost: float | None = None
+  peak_sensed_path_cost: float | None = None
   go_to_start: "VisualMotionReport | None" = None
 
   @classmethod
@@ -2746,6 +2756,9 @@ class VisualMotionReport:
         },
         longest_unapplied_run=data.get("longest_unapplied_run", 0),
         unapplied_run_at_end=data.get("unapplied_run_at_end", 0),
+        max_dtw_path_cost=data.get("max_dtw_path_cost"),
+        peak_commanded_path_cost=data.get("peak_commanded_path_cost"),
+        peak_sensed_path_cost=data.get("peak_sensed_path_cost"),
         go_to_start=None if go_to_start is None else cls.from_dict(go_to_start),
     )
 
