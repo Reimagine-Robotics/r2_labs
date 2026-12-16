@@ -1,11 +1,12 @@
 """High-level clients for robot control and behaviour execution."""
 
+import contextlib
 import dataclasses
 import functools
 import pickle
 import threading
 import time
-from typing import Any, Callable, Sequence
+from typing import Any, Callable, Iterator, Sequence
 
 import numpy as np
 from loguru import logger as log
@@ -667,6 +668,12 @@ class VisualRecordingClient:
     robot.visual_trajectory_recording.save(
         name="pick", object_mapping=object_mapping, current_tool=current_tool, ...
     )
+
+  To record scripted motion instead of hand guiding, use record(). Recording
+  stops when the block exits, so wait for each motion inside it:
+    with robot.visual_trajectory_recording.record("place"):
+      robot.arm.go_to_pose(...).result()
+      robot.arm.open_gripper().result()
   """
 
   def __init__(self, rpc_client: client.BaseClient) -> None:
@@ -679,6 +686,7 @@ class VisualRecordingClient:
       ),
       timeout_seconds: float | None = 300.0,
       hold_until_start: bool = False,
+      observe_only: bool = False,
   ) -> rpc_api.PrepareVisualRecordingResponse:
     """#public Prepare for visual recording.
 
@@ -689,6 +697,8 @@ class VisualRecordingClient:
       trajectory_source: Source of the trajectory data (ROBOT or TELEOP).
       timeout_seconds: Auto-stop after duration, or None to disable.
       hold_until_start: If True, defer execution ∏mode change until start() is called.
+      observe_only: If True, record while a script moves the arm: the execution
+        mode and cuff button are left alone. Prefer record().
 
     Returns:
       Response with error field set if preparation failed.
@@ -697,6 +707,7 @@ class VisualRecordingClient:
         trajectory_source=trajectory_source,
         timeout_seconds=timeout_seconds,
         hold_until_start=hold_until_start,
+        observe_only=observe_only,
     )
     result = _rpc_call(self._rpc_client, "visual_recording.prepare", query)
     assert isinstance(result, rpc_api.PrepareVisualRecordingResponse)
@@ -778,6 +789,66 @@ class VisualRecordingClient:
     result = _rpc_call(self._rpc_client, "visual_recording.save", query)
     assert isinstance(result, rpc_api.SaveVisualRecordingResponse)
     return result
+
+  @contextlib.contextmanager
+  def record(
+      self,
+      name: str,
+      description: str = "",
+      allow_overwrite: bool = False,
+      timeout_seconds: float | None = 300.0,
+  ) -> Iterator[None]:
+    """#public Record the motion commanded inside the block as a trajectory.
+
+    Wrist frames and arm and gripper state are sampled by the server at a fixed
+    rate while the block runs, without taking over the arm or switching to
+    TEACH mode, so the block can use ordinary SDK motion. On a clean exit the
+    samples are saved as `name` with no object annotations; segment and label
+    it afterwards with load_from_saved(), segment_recording() and the library
+    client. If the block raises, nothing is saved.
+
+    The server samples at a fixed rate, not per distance travelled, so pauses
+    inside the block are stored as repeated frames.
+
+    Args:
+      name: Name for the visual trajectory entry.
+      description: Optional description.
+      allow_overwrite: If True, overwrite an existing entry with the same name.
+      timeout_seconds: Recording ends after this long, which fails the block;
+        None disables the limit.
+
+    Raises:
+      RuntimeError: If recording or saving fails, or the recording timed out.
+    """
+    prepared = self.prepare(timeout_seconds=timeout_seconds, observe_only=True)
+    if prepared.error:
+      raise RuntimeError(f"visual recording refused: {prepared.error}")
+    started = self.start()
+    if started.error:
+      raise RuntimeError(f"visual recording refused: {started.error}")
+
+    try:
+      yield
+    except BaseException:
+      with contextlib.suppress(Exception):
+        self.stop()
+      raise
+
+    stopped = self.stop()
+    if stopped.error:
+      raise RuntimeError(f"visual recording failed: {stopped.error}")
+    if self.get_state().timed_out:
+      raise RuntimeError(
+          f"visual recording '{name}' hit its {timeout_seconds}s timeout"
+          " before the block finished"
+      )
+    saved = self.save(
+        name=name,
+        description=description,
+        allow_overwrite=allow_overwrite,
+    )
+    if saved.error:
+      raise RuntimeError(f"saving visual recording failed: {saved.error}")
 
   def load_from_saved(
       self, name: str

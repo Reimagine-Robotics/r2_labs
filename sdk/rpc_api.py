@@ -1716,12 +1716,15 @@ class PrepareVisualRecordingQuery:
     trajectory_source: The source of the joint data used to record this trajectory.
     timeout_seconds: Duration before auto-stopping recording.
     hold_until_start: Switch to teleop mode on start instead of prepare.
+    observe_only: Record while something else moves the arm, such as a script.
+      Leaves the execution mode and the cuff button alone.
   """
 
   trajectory_source: TrajectorySource = TrajectorySource.ROBOT
   timeout_seconds: float | None = (
       300.0  # Auto-stop after duration, None = no limit
   )
+  observe_only: bool = False
 
   # If True, keep robot in current mode during prepare and only switch to
   # TEACH/TELEOP when start() is called. If False (default), switch mode
