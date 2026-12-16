@@ -1164,6 +1164,45 @@ class CollectDataClient:
     _rpc_call(self._rpc_client, "collect_data.set_is_human", query)
 
 
+class PendingEpisodesClient:
+  """Client for episodes staged awaiting confirmation to be saved."""
+
+  # Listing loads each newly pending episode's staged file, and saving rewrites
+  # it, both of which can take seconds for a long episode.
+  _STAGED_FILE_TIMEOUT_MS = 60_000
+
+  def __init__(self, rpc_client: client.BaseClient) -> None:
+    self._rpc_client = rpc_client
+
+  def list_episodes(self) -> rpc_api.ListPendingEpisodesResponse:
+    result = _rpc_call(
+        self._rpc_client,
+        "pending_episodes.list",
+        timeout=self._STAGED_FILE_TIMEOUT_MS,
+    )
+    assert isinstance(result, rpc_api.ListPendingEpisodesResponse)
+    return result
+
+  def save(
+      self, entry_id: str, tags: Sequence[str]
+  ) -> rpc_api.SavePendingEpisodeResponse:
+    query = rpc_api.SavePendingEpisodeQuery(entry_id=entry_id, tags=list(tags))
+    result = _rpc_call(
+        self._rpc_client,
+        "pending_episodes.save",
+        query,
+        timeout=self._STAGED_FILE_TIMEOUT_MS,
+    )
+    assert isinstance(result, rpc_api.SavePendingEpisodeResponse)
+    return result
+
+  def discard(self, entry_id: str) -> rpc_api.DiscardPendingEpisodeResponse:
+    query = rpc_api.DiscardPendingEpisodeQuery(entry_id=entry_id)
+    result = _rpc_call(self._rpc_client, "pending_episodes.discard", query)
+    assert isinstance(result, rpc_api.DiscardPendingEpisodeResponse)
+    return result
+
+
 class DaggerClient:
   """Client for DAgger policy-assist orchestration."""
 
@@ -5173,6 +5212,11 @@ class Robot:
   def collect_data(self) -> CollectDataClient:
     """#public Client for collect-data workflow orchestration."""
     return CollectDataClient(self._base_client)
+
+  @functools.cached_property
+  def pending_episodes(self) -> PendingEpisodesClient:
+    """#public Client for episodes awaiting confirmation to be saved."""
+    return PendingEpisodesClient(self._base_client)
 
   @functools.cached_property
   def dagger(self) -> DaggerClient:

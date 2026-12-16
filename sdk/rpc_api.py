@@ -3280,6 +3280,73 @@ class CollectDataStateResponse:
 
 
 #############################
+# Pending episode types     #
+#############################
+
+
+@dataclasses.dataclass
+class PendingEpisode:
+  """An episode staged awaiting confirmation before it enters the warehouse.
+
+  Attributes:
+    entry_id: The episode's ``prefix#uuid`` warehouse entry id.
+    recorded_at_sec: When the episode was recorded, in seconds since the epoch.
+    tags: The tags the episode would be saved with.
+    preview_frames: JPEG-encoded wrist camera frames, evenly spaced from the
+      first frame of the episode to the last.
+  """
+
+  entry_id: str
+  recorded_at_sec: float
+  tags: list[str]
+  preview_frames: list[bytes]
+
+
+@dataclasses.dataclass
+class ListPendingEpisodesResponse:
+  """Response listing the episodes awaiting confirmation, newest first."""
+
+  episodes: list[PendingEpisode]
+
+
+@dataclasses.dataclass
+class SavePendingEpisodeQuery:
+  """Query to save a pending episode to the warehouse with the given tags."""
+
+  entry_id: str
+  tags: list[str]
+
+
+@dataclasses.dataclass
+class SavePendingEpisodeResponse:
+  """Response after saving a pending episode.
+
+  Attributes:
+    found: Whether an episode with the entry id was awaiting confirmation.
+  """
+
+  found: bool
+
+
+@dataclasses.dataclass
+class DiscardPendingEpisodeQuery:
+  """Query to delete a pending episode's staged data."""
+
+  entry_id: str
+
+
+@dataclasses.dataclass
+class DiscardPendingEpisodeResponse:
+  """Response after discarding a pending episode.
+
+  Attributes:
+    found: Whether an episode with the entry id was awaiting confirmation.
+  """
+
+  found: bool
+
+
+#############################
 # DAgger types              #
 #############################
 
