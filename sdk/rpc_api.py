@@ -5,7 +5,7 @@ import enum
 import math
 import os
 import warnings
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
 import numpy as np
 
@@ -2024,6 +2024,11 @@ class TicketInfo:
   # step is never saved, so its entry does not exist.
   entry_id: str | None = None
 
+  @property
+  def visual_motion_report(self) -> "VisualMotionReport | None":
+    """What a finished visual motion's matcher saw, None for other tickets."""
+    return VisualMotionReport.from_result_data(self.result_data)
+
 
 @dataclasses.dataclass
 class BehaviourInitiatedResponse:
@@ -2683,6 +2688,74 @@ class VisualTrajectoryRgbMaskType(enum.Enum):
 
   # Crop the target to the mask; the current frame is left uncropped.
   CROP_TO_MASK_TARGET_ONLY = enum.auto()
+
+
+@enum.unique
+class VisualMatchOutcome(enum.Enum):
+  """What became of one visual match of the live view against a recorded frame.
+
+  Only APPLIED matches correct the motion. NO_CORRESPONDENCES means the object
+  was not found in view at all; POSE_FIT_FAILED and LOW_CONFIDENCE mean it was
+  found but its matched points did not agree on one camera pose.
+  REFINEMENT_FAILED means a pose was found but could not be refined against
+  depth. MATCHING_SERVICE_FAILED means the matching service timed out or
+  returned an error.
+  """
+
+  APPLIED = enum.auto()
+  NO_CORRESPONDENCES = enum.auto()
+  POSE_FIT_FAILED = enum.auto()
+  LOW_CONFIDENCE = enum.auto()
+  REFINEMENT_FAILED = enum.auto()
+  MATCHING_SERVICE_FAILED = enum.auto()
+
+
+@dataclasses.dataclass
+class VisualMotionReport:
+  """What a visual motion's matcher saw and did, for judging the run afterwards.
+
+  Attributes:
+    outcome_counts: How many matches against the object ended in each outcome.
+      Matches against the tool are not counted.
+    longest_unapplied_run: The most object matches in a row that could not be
+      used, during which the motion ran open-loop.
+    unapplied_run_at_end: How many object matches in a row could not be used
+      when the motion ended; above 0 it ended open-loop.
+    go_to_start: The report of the move to the start that preceded a replay.
+      When that move fails the replay does not run, and this is the only part
+      filled in.
+  """
+
+  # The ticket result key the report is stored under.
+  RESULT_DATA_KEY: ClassVar[str] = "visual_motion_report"
+
+  outcome_counts: dict[VisualMatchOutcome, int] = dataclasses.field(
+      default_factory=dict
+  )
+  longest_unapplied_run: int = 0
+  unapplied_run_at_end: int = 0
+  go_to_start: "VisualMotionReport | None" = None
+
+  @classmethod
+  def from_dict(cls, data: dict[str, Any]) -> "VisualMotionReport":
+    go_to_start = data.get("go_to_start")
+    return cls(
+        outcome_counts={
+            VisualMatchOutcome[outcome]: count
+            for outcome, count in data.get("outcome_counts", {}).items()
+        },
+        longest_unapplied_run=data.get("longest_unapplied_run", 0),
+        unapplied_run_at_end=data.get("unapplied_run_at_end", 0),
+        go_to_start=None if go_to_start is None else cls.from_dict(go_to_start),
+    )
+
+  @classmethod
+  def from_result_data(
+      cls, result_data: dict[str, Any] | None
+  ) -> "VisualMotionReport | None":
+    """The report in a ticket's result data, or None when it carries none."""
+    report = (result_data or {}).get(cls.RESULT_DATA_KEY)
+    return None if report is None else cls.from_dict(report)
 
 
 @dataclasses.dataclass

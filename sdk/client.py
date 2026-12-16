@@ -60,7 +60,8 @@ class BehaviourFailedError(RuntimeError):
   """Raised when a robot behaviour ends in a FAILED terminal state.
 
   Carries the server-provided context so callers can distinguish an invalid
-  request (e.g. a typoed trajectory name) from a runtime fault.
+  request (e.g. a typoed trajectory name) from a runtime fault. A failed
+  visual motion also carries what its matcher saw as `visual_motion_report`.
   """
 
   def __init__(
@@ -68,10 +69,12 @@ class BehaviourFailedError(RuntimeError):
       ticket_id: str,
       termination_reason: str | None,
       error_message: str | None,
+      result_data: dict[str, Any] | None = None,
   ) -> None:
     self.ticket_id: str = ticket_id
     self.termination_reason: str | None = termination_reason
     self.error_message: str | None = error_message
+    self.result_data: dict[str, Any] | None = result_data
     detail = error_message or termination_reason or "unknown reason"
     suffix = (
         f" (termination_reason={termination_reason})"
@@ -79,6 +82,11 @@ class BehaviourFailedError(RuntimeError):
         else ""
     )
     super().__init__(f"behaviour ticket {ticket_id} failed: {detail}{suffix}")
+
+  @property
+  def visual_motion_report(self) -> rpc_api.VisualMotionReport | None:
+    """What a failed visual motion's matcher saw, None for other failures."""
+    return rpc_api.VisualMotionReport.from_result_data(self.result_data)
 
 
 class AppliedForceLimitError(BehaviourFailedError):
@@ -91,8 +99,9 @@ class AppliedForceLimitError(BehaviourFailedError):
       error_message: str | None,
       peak_applied_force: float,
       max_applied_force: float,
+      result_data: dict[str, Any] | None = None,
   ) -> None:
-    super().__init__(ticket_id, termination_reason, error_message)
+    super().__init__(ticket_id, termination_reason, error_message, result_data)
     self.peak_applied_force = peak_applied_force
     self.max_applied_force = max_applied_force
 
@@ -2800,11 +2809,13 @@ class BehaviourClient:
                 error_message=status.info.error_message,
                 peak_applied_force=data["peak_applied_force"],
                 max_applied_force=data["max_applied_force"],
+                result_data=data,
             )
           raise BehaviourFailedError(
               ticket_id=ticket_id,
               termination_reason=status.info.termination_reason,
               error_message=status.info.error_message,
+              result_data=data if isinstance(data, dict) else None,
           )
         if status.info.status is rpc_api.TicketStatus.COMPLETED:
           return status
@@ -3396,6 +3407,10 @@ class BehaviourClient:
       max_applied_force: float | None = None,
   ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
     """#public Enqueue visual trajectory motion and return a future.
+
+    The future's result carries what the matcher saw as
+    `result().info.visual_motion_report`; a failed motion's
+    BehaviourFailedError carries it as `visual_motion_report`.
 
     Args:
       visual_trajectory_name: Name of the visual trajectory to execute.
@@ -4860,6 +4875,10 @@ class ArmClient:
       max_applied_force: float | None = None,
   ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
     """Execute a visual trajectory motion and return a future.
+
+    The future's result carries what the matcher saw as
+    `result().info.visual_motion_report`; a failed motion's
+    BehaviourFailedError carries it as `visual_motion_report`.
 
     Args:
       visual_trajectory_name: Name of the visual trajectory in the library.

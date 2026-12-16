@@ -371,3 +371,16 @@ def test_empty_available_modes_is_not_mistaken_for_a_legacy_payload():
   restored = pickle.loads(pickle.dumps(response))
 
   assert restored.available_modes == []
+
+
+def test_ticket_without_a_visual_motion_report_has_none() -> None:
+  info = rpc_api.TicketInfo(
+      ticket_id="t1",
+      status=rpc_api.TicketStatus.COMPLETED,
+      behaviour_type="open_gripper",
+      created_at=0.0,
+  )
+
+  assert info.visual_motion_report is None
+  info.result_data = {"peak_applied_force": 1.0}
+  assert info.visual_motion_report is None

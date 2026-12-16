@@ -70,6 +70,8 @@ async def execute_visual_trajectory(
 ) -> str:
   """Execute a named visual trajectory.
 
+  The result's `visual_motion_report` says what each visual match saw.
+
   Args:
     visual_trajectory_name: name of the visual trajectory to execute.
     timeout_seconds: max seconds to wait for completion.

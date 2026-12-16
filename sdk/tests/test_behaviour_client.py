@@ -321,3 +321,91 @@ def test_arm_client_visual_trajectory_motion_positional_arg_is_not_speed() -> (
   _, forwarded = behaviour_client.visual_trajectory_motion.call_args
   assert forwarded["static_gripper"] is True
   assert forwarded["speed"] == 1.0
+
+
+_VISUAL_INITIATE_FN = "behaviour.visual_trajectory_motion"
+
+
+def _visual_motion_report() -> rpc_api.VisualMotionReport:
+  return rpc_api.VisualMotionReport(
+      outcome_counts={rpc_api.VisualMatchOutcome.LOW_CONFIDENCE: 1},
+  )
+
+
+def _visual_ticket_status(
+    status: rpc_api.TicketStatus, **result_data: object
+) -> rpc_api.TicketStatusResponse:
+  """A visual trajectory ticket whose result carries a motion report, as the
+  server stores it: plain dicts with enums by name."""
+  report = {
+      "outcome_counts": {"LOW_CONFIDENCE": 1},
+  }
+  return rpc_api.TicketStatusResponse(
+      info=rpc_api.TicketInfo(
+          ticket_id="t1",
+          status=status,
+          behaviour_type="visual_trajectory_motion",
+          created_at=0.0,
+          termination_reason="FAILURE",
+          error_message="visual_trajectory_motion failed: FAILURE: lost it",
+          result_data={
+              **result_data,
+              rpc_api.VisualMotionReport.RESULT_DATA_KEY: report,
+          },
+      )
+  )
+
+
+def test_completed_visual_trajectory_carries_its_motion_report() -> None:
+  client = _make_client(
+      {
+          _VISUAL_INITIATE_FN: rpc_api.BehaviourInitiatedResponse(
+              ticket_id="t1"
+          ),
+          _STATUS_FN: _visual_ticket_status(rpc_api.TicketStatus.COMPLETED),
+      }
+  )
+
+  result = client.visual_trajectory_motion("pick_cup").result()
+
+  assert result.info is not None
+  assert result.info.visual_motion_report == _visual_motion_report()
+
+
+def test_failed_visual_trajectory_carries_its_motion_report() -> None:
+  client = _make_client(
+      {
+          _VISUAL_INITIATE_FN: rpc_api.BehaviourInitiatedResponse(
+              ticket_id="t1"
+          ),
+          _STATUS_FN: _visual_ticket_status(
+              rpc_api.TicketStatus.FAILED, last_error="lost it"
+          ),
+      }
+  )
+
+  with pytest.raises(sdk_client.BehaviourFailedError) as exc_info:
+    client.visual_trajectory_motion("pick_cup").result()
+
+  exc = exc_info.value
+  assert "visual_trajectory_motion failed: FAILURE: lost it" in str(exc)
+  assert exc.visual_motion_report == _visual_motion_report()
+  assert exc.result_data is not None
+  assert exc.result_data["last_error"] == "lost it"
+
+
+def test_applied_force_failure_carries_the_motion_report_too() -> None:
+  client = _make_client(
+      {
+          _STATUS_FN: _visual_ticket_status(
+              rpc_api.TicketStatus.FAILED,
+              peak_applied_force=12.0,
+              max_applied_force=10.0,
+          ),
+      }
+  )
+
+  with pytest.raises(sdk_client.AppliedForceLimitError) as exc_info:
+    client.wait_for_ticket("t1")
+
+  assert exc_info.value.visual_motion_report == _visual_motion_report()
