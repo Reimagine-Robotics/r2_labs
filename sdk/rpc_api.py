@@ -2419,6 +2419,40 @@ class HoldStillQuery:
 
 
 @enum.unique
+class OperatorInput(enum.Enum):
+  """A cuff button, cuff knob action or foot pedal the operator can press."""
+
+  CUFF_BUTTON_A = enum.auto()
+  CUFF_BUTTON_B = enum.auto()
+  CUFF_BUTTON_C = enum.auto()
+  CUFF_BUTTON_D = enum.auto()
+  CUFF_BUTTON_UP = enum.auto()
+  CUFF_BUTTON_DOWN = enum.auto()
+  CUFF_BUTTON_LEFT = enum.auto()
+  CUFF_BUTTON_RIGHT = enum.auto()
+  CUFF_KNOB_PRESS = enum.auto()
+  CUFF_KNOB_CLOCKWISE = enum.auto()
+  CUFF_KNOB_COUNTERCLOCKWISE = enum.auto()
+  PEDAL_A = enum.auto()
+  PEDAL_B = enum.auto()
+  PEDAL_C = enum.auto()
+
+
+@dataclasses.dataclass
+class HoldAndWaitForInputQuery:
+  """Hold the arm still until the operator presses one of the given inputs.
+
+  Attributes:
+    inputs: The inputs, a press of any of which ends the hold.
+    timeout_seconds: How long to wait for a press before failing, or None to
+      wait until cancelled.
+  """
+
+  inputs: list[OperatorInput]
+  timeout_seconds: float | None = None
+
+
+@enum.unique
 class JointPositionsController(enum.Enum):
   """The arm controller that follows a behaviour's joint targets."""
 

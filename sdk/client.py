@@ -6,7 +6,7 @@ import functools
 import pickle
 import threading
 import time
-from typing import Any, Callable, Iterator, Sequence
+from typing import Any, Callable, Collection, Iterator, Sequence
 
 import numpy as np
 from loguru import logger as log
@@ -3230,6 +3230,27 @@ class BehaviourClient:
     assert isinstance(result, rpc_api.BehaviourInitiatedResponse)
     return result
 
+  def initiate_hold_and_wait_for_input(
+      self,
+      inputs: Collection[rpc_api.OperatorInput],
+      timeout_seconds: float | None = None,
+  ) -> rpc_api.BehaviourInitiatedResponse:
+    """Initiate hold and wait for input. Returns immediately with ticket_id.
+
+    Args:
+      inputs: The inputs, a press of any of which ends the hold.
+      timeout_seconds: How long to wait for a press before failing, or None to
+        wait until cancelled.
+    """
+    query = rpc_api.HoldAndWaitForInputQuery(
+        inputs=list(inputs), timeout_seconds=timeout_seconds
+    )
+    result = _rpc_call(
+        self._get_rpc_client(), "behaviour.hold_and_wait_for_input", query
+    )
+    assert isinstance(result, rpc_api.BehaviourInitiatedResponse)
+    return result
+
   def initiate_wait_for_object(
       self,
       object_names: Sequence[str],
@@ -3757,6 +3778,35 @@ class BehaviourClient:
         timeout=None,
         arm=arm,
         behaviour_type="hold_still",
+    )
+
+  def hold_and_wait_for_input(
+      self,
+      inputs: Collection[rpc_api.OperatorInput],
+      timeout_seconds: float | None = None,
+      arm: sdk_futures.ArmSide = sdk_futures.ArmSide.LEFT,
+  ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
+    """#public Enqueue hold and wait for input and return a future.
+
+    The arm holds its current pose (and grip) until the operator presses one of
+    `inputs`. Only a press made after the hold starts counts, so an input
+    already held down does not end it. The completed ticket's
+    `info.result_data["input"]` names the input that was pressed.
+
+    Args:
+      inputs: The inputs, a press of any of which ends the hold.
+      timeout_seconds: How long to wait for a press before failing, or None to
+        wait until cancelled.
+      arm: Which arm this behaviour requires.
+    """
+    return self._submit_behaviour(
+        lambda: self.initiate_hold_and_wait_for_input(
+            inputs=inputs,
+            timeout_seconds=timeout_seconds,
+        ),
+        timeout=None,
+        arm=arm,
+        behaviour_type="hold_and_wait_for_input",
     )
 
   def wait_for_object(
@@ -5061,6 +5111,24 @@ class ArmClient:
       timeout_seconds: How long to hold the arm still before ending.
     """
     return self._behaviour_client.hold_still(
+        timeout_seconds=timeout_seconds,
+        arm=self._arm,
+    )
+
+  def hold_and_wait_for_input(
+      self,
+      inputs: Collection[rpc_api.OperatorInput],
+      timeout_seconds: float | None = None,
+  ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
+    """Hold the arm still until the operator presses one of the given inputs.
+
+    Args:
+      inputs: The inputs, a press of any of which ends the hold.
+      timeout_seconds: How long to wait for a press before failing, or None to
+        wait until cancelled.
+    """
+    return self._behaviour_client.hold_and_wait_for_input(
+        inputs=inputs,
         timeout_seconds=timeout_seconds,
         arm=self._arm,
     )
