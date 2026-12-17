@@ -2453,6 +2453,36 @@ class HoldAndWaitForInputQuery:
 
 
 @enum.unique
+class TeleopDevice(enum.Enum):
+  """A device the operator can drive the arm with."""
+
+  SPACENAV = enum.auto()
+
+
+@dataclasses.dataclass
+class RecordDataQuery:
+  """Record an episode of the operator driving the arm with a teleop device.
+
+  The arm holds still unless the operator is driving it, and the episode ends
+  when the operator presses one of the stop inputs.
+
+  Attributes:
+    entry_prefix: The prefix of the recorded episode's entry id.
+    stop_inputs: The inputs, a press of any of which ends the recording.
+    teleop_device: The device the operator drives the arm with.
+    extra_tags: Tags added to the recorded episode.
+    wait_for_write_confirmation: Whether the episode is held back as a pending
+      episode until it is confirmed, rather than saved straight away.
+  """
+
+  entry_prefix: str
+  stop_inputs: list[OperatorInput]
+  teleop_device: TeleopDevice = TeleopDevice.SPACENAV
+  extra_tags: list[str] = dataclasses.field(default_factory=list)
+  wait_for_write_confirmation: bool = False
+
+
+@enum.unique
 class JointPositionsController(enum.Enum):
   """The arm controller that follows a behaviour's joint targets."""
 

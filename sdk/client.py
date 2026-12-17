@@ -3251,6 +3251,35 @@ class BehaviourClient:
     assert isinstance(result, rpc_api.BehaviourInitiatedResponse)
     return result
 
+  def initiate_record_data(
+      self,
+      entry_prefix: str,
+      stop_inputs: Collection[rpc_api.OperatorInput],
+      teleop_device: rpc_api.TeleopDevice = rpc_api.TeleopDevice.SPACENAV,
+      extra_tags: Sequence[str] = (),
+      wait_for_write_confirmation: bool = False,
+  ) -> rpc_api.BehaviourInitiatedResponse:
+    """Initiate record data. Returns immediately with ticket_id.
+
+    Args:
+      entry_prefix: The prefix of the recorded episode's entry id.
+      stop_inputs: The inputs, a press of any of which ends the recording.
+      teleop_device: The device the operator drives the arm with.
+      extra_tags: Tags added to the recorded episode.
+      wait_for_write_confirmation: Whether the episode is held back as a
+        pending episode until it is confirmed, rather than saved straight away.
+    """
+    query = rpc_api.RecordDataQuery(
+        entry_prefix=entry_prefix,
+        stop_inputs=list(stop_inputs),
+        teleop_device=teleop_device,
+        extra_tags=list(extra_tags),
+        wait_for_write_confirmation=wait_for_write_confirmation,
+    )
+    result = _rpc_call(self._get_rpc_client(), "behaviour.record_data", query)
+    assert isinstance(result, rpc_api.BehaviourInitiatedResponse)
+    return result
+
   def initiate_wait_for_object(
       self,
       object_names: Sequence[str],
@@ -3807,6 +3836,46 @@ class BehaviourClient:
         timeout=None,
         arm=arm,
         behaviour_type="hold_and_wait_for_input",
+    )
+
+  def record_data(
+      self,
+      entry_prefix: str,
+      stop_inputs: Collection[rpc_api.OperatorInput],
+      teleop_device: rpc_api.TeleopDevice = rpc_api.TeleopDevice.SPACENAV,
+      extra_tags: Sequence[str] = (),
+      wait_for_write_confirmation: bool = False,
+      arm: sdk_futures.ArmSide = sdk_futures.ArmSide.LEFT,
+  ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
+    """#public Enqueue record data and return a future.
+
+    Records one episode of the operator driving the arm with `teleop_device`.
+    The arm holds its pose (and grip) while the operator is not driving it, and
+    the recording ends when the operator presses one of `stop_inputs` with the
+    arm released. The episode is saved however the recording ends, including
+    on a cancel. The completed ticket's `info.result_data["input"]` names the
+    stop input that was pressed.
+
+    Args:
+      entry_prefix: The prefix of the recorded episode's entry id.
+      stop_inputs: The inputs, a press of any of which ends the recording.
+      teleop_device: The device the operator drives the arm with.
+      extra_tags: Tags added to the recorded episode.
+      wait_for_write_confirmation: Whether the episode is held back as a
+        pending episode until it is confirmed, rather than saved straight away.
+      arm: Which arm this behaviour requires.
+    """
+    return self._submit_behaviour(
+        lambda: self.initiate_record_data(
+            entry_prefix=entry_prefix,
+            stop_inputs=stop_inputs,
+            teleop_device=teleop_device,
+            extra_tags=extra_tags,
+            wait_for_write_confirmation=wait_for_write_confirmation,
+        ),
+        timeout=None,
+        arm=arm,
+        behaviour_type="record_data",
     )
 
   def wait_for_object(
@@ -5130,6 +5199,33 @@ class ArmClient:
     return self._behaviour_client.hold_and_wait_for_input(
         inputs=inputs,
         timeout_seconds=timeout_seconds,
+        arm=self._arm,
+    )
+
+  def record_data(
+      self,
+      entry_prefix: str,
+      stop_inputs: Collection[rpc_api.OperatorInput],
+      teleop_device: rpc_api.TeleopDevice = rpc_api.TeleopDevice.SPACENAV,
+      extra_tags: Sequence[str] = (),
+      wait_for_write_confirmation: bool = False,
+  ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
+    """Record an episode of the operator driving the arm with a teleop device.
+
+    Args:
+      entry_prefix: The prefix of the recorded episode's entry id.
+      stop_inputs: The inputs, a press of any of which ends the recording.
+      teleop_device: The device the operator drives the arm with.
+      extra_tags: Tags added to the recorded episode.
+      wait_for_write_confirmation: Whether the episode is held back as a
+        pending episode until it is confirmed, rather than saved straight away.
+    """
+    return self._behaviour_client.record_data(
+        entry_prefix=entry_prefix,
+        stop_inputs=stop_inputs,
+        teleop_device=teleop_device,
+        extra_tags=extra_tags,
+        wait_for_write_confirmation=wait_for_write_confirmation,
         arm=self._arm,
     )
 
