@@ -2483,20 +2483,6 @@ class RecordDataQuery:
 
 
 @enum.unique
-class JointPositionsController(enum.Enum):
-  """The arm controller that follows a behaviour's joint targets."""
-
-  # Plans a time-optimal, jerk-limited path to each target with stiff gains,
-  # so the arm reaches the targets.
-  RUCKIG = enum.auto()
-
-  # Moves a fixed fraction of the way to each target per tick with soft gains,
-  # so the arm lags and rounds the targets. Learned behaviours run under this,
-  # so an EMA replay moves the arm the way a policy would.
-  EMA = enum.auto()
-
-
-@enum.unique
 class TrajectoryMotionType(enum.Enum):
   """How to execute a trajectory motion behaviour."""
 
@@ -2604,9 +2590,6 @@ class TrajectoryMotionQuery:
       raising it trades fidelity for speed. Ignored unless `steady_pacing`.
     max_linear_error: Maximum linear error threshold for IK to fail
     max_angular_error: Maximum angular error threshold for IK to fail
-    controller: Which controller follows the replayed targets. RUCKIG
-      reproduces the recorded path; EMA reproduces what the arm does when a
-      policy sends that path.
     go_to_timeout_seconds: The longest a GO_TO_START / GO_TO_END move, or the
       move to the start before a FULL replay, may take. It ends as soon as the
       arm arrives, and fails if it hasn't by then.
@@ -2648,8 +2631,6 @@ class TrajectoryMotionQuery:
   # wrist cartesian relative motion
   max_linear_error: float = 0.05
   max_angular_error: float = 0.2
-
-  controller: JointPositionsController = JointPositionsController.RUCKIG
 
   # The longest a go-to may take, including the move to the start before a
   # FULL replay.

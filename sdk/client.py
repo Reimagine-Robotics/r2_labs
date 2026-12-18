@@ -2843,9 +2843,6 @@ class BehaviourClient:
       allowance_factor: float = 1.0,
       max_linear_error: float = 0.05,
       max_angular_error: float = 0.2,
-      controller: rpc_api.JointPositionsController = (
-          rpc_api.JointPositionsController.RUCKIG
-      ),
       go_to_timeout_seconds: float = rpc_api.DEFAULT_GO_TO_TIMEOUT_SECONDS,
       go_to_start_first: bool = True,
       max_applied_force: float | None = None,
@@ -2870,9 +2867,6 @@ class BehaviourClient:
         grasps and presses keep their timing. Applies to FULL only.
       allowance_factor: How much more coarsely than the recording steady pacing
         may cut a corner (>= 1.0). Ignored unless steady_pacing.
-      controller: Which controller follows the replayed targets. RUCKIG
-        reproduces the recorded path; EMA reproduces what the arm does when a
-        policy sends that path.
       go_to_timeout_seconds: The longest a GO_TO_START / GO_TO_END move, or
         the move to the start before a FULL replay, may take. It ends as soon
         as the arm arrives, and fails if it hasn't by then.
@@ -2895,7 +2889,6 @@ class BehaviourClient:
         allowance_factor=allowance_factor,
         max_linear_error=max_linear_error,
         max_angular_error=max_angular_error,
-        controller=controller,
         go_to_timeout_seconds=go_to_timeout_seconds,
         go_to_start_first=go_to_start_first,
         max_applied_force=max_applied_force,
@@ -3321,9 +3314,6 @@ class BehaviourClient:
       allowance_factor: float = 1.0,
       max_linear_error: float = 0.05,
       max_angular_error: float = 0.2,
-      controller: rpc_api.JointPositionsController = (
-          rpc_api.JointPositionsController.RUCKIG
-      ),
       go_to_timeout_seconds: float = rpc_api.DEFAULT_GO_TO_TIMEOUT_SECONDS,
       go_to_start_first: bool = True,
       max_applied_force: float | None = None,
@@ -3350,9 +3340,6 @@ class BehaviourClient:
         grasps and presses keep their timing. Applies to FULL only.
       allowance_factor: How much more coarsely than the recording steady pacing
         may cut a corner (>= 1.0). Ignored unless steady_pacing.
-      controller: Which controller follows the replayed targets. RUCKIG
-        reproduces the recorded path; EMA reproduces what the arm does when a
-        policy sends that path.
       go_to_timeout_seconds: The longest a GO_TO_START / GO_TO_END move, or
         the move to the start before a FULL replay, may take. It ends as soon
         as the arm arrives, and fails if it hasn't by then.
@@ -3380,7 +3367,6 @@ class BehaviourClient:
             allowance_factor=allowance_factor,
             max_linear_error=max_linear_error,
             max_angular_error=max_angular_error,
-            controller=controller,
             go_to_timeout_seconds=go_to_timeout_seconds,
             go_to_start_first=go_to_start_first,
             max_applied_force=max_applied_force,
@@ -4873,9 +4859,6 @@ class ArmClient:
       allowance_factor: float = 1.0,
       max_linear_error: float = 0.05,
       max_angular_error: float = 0.2,
-      controller: rpc_api.JointPositionsController = (
-          rpc_api.JointPositionsController.RUCKIG
-      ),
       go_to_timeout_seconds: float = rpc_api.DEFAULT_GO_TO_TIMEOUT_SECONDS,
       go_to_start_first: bool = True,
       max_applied_force: float | None = None,
@@ -4901,9 +4884,6 @@ class ArmClient:
         grasps and presses keep their timing. Applies to FULL only.
       allowance_factor: How much more coarsely than the recording steady pacing
         may cut a corner (>= 1.0). Ignored unless steady_pacing.
-      controller: Which controller follows the replayed targets. RUCKIG
-        reproduces the recorded path; EMA reproduces what the arm does when a
-        policy sends that path.
       go_to_timeout_seconds: The longest a GO_TO_START / GO_TO_END move, or
         the move to the start before a FULL replay, may take. It ends as soon
         as the arm arrives, and fails if it hasn't by then.
@@ -4928,7 +4908,6 @@ class ArmClient:
         allowance_factor=allowance_factor,
         max_linear_error=max_linear_error,
         max_angular_error=max_angular_error,
-        controller=controller,
         go_to_timeout_seconds=go_to_timeout_seconds,
         go_to_start_first=go_to_start_first,
         max_applied_force=max_applied_force,
