@@ -3033,11 +3033,39 @@ class GoToPoseQuery:
 
 
 @dataclasses.dataclass
+class WristNear:
+  """Holds while the wrist is near where a joint configuration puts it.
+
+  The wrist's pose is compared, not the joints, so the arm may be in another
+  configuration that reaches the same pose.
+
+  Attributes:
+    joint_positions: Joint angles of the arm in radians, as
+      `ArmStateQueryResponse.joint_positions`.
+    position_tolerance: The greatest distance between the wrist positions, in
+      metres.
+    rotation_tolerance: The greatest angle of the rotation between the wrist
+      orientations, in radians.
+  """
+
+  joint_positions: np.ndarray
+  position_tolerance: float
+  rotation_tolerance: float
+
+
+Condition = WristNear
+
+
+@dataclasses.dataclass
 class OnlineSkillBehaviorQuery:
   skill_name: str = ""
   skill_timeout_seconds: float | None = None
   enable_training: bool = True
   enable_override: bool = True
+  # The skill ends as a success, which is rewarded, as soon as any of these
+  # holds. It also ends when the operator presses a button of the cuff pad:
+  # the knob for a success, or C for a failure.
+  success_conditions: tuple[Condition, ...] = ()
 
 
 class InferenceSeedBehavior(enum.Enum):

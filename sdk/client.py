@@ -3091,17 +3091,23 @@ class BehaviourClient:
       skill_timeout_seconds: float | None = None,
       enable_training: bool = True,
       enable_override: bool = True,
+      *,
+      success_conditions: Sequence[rpc_api.Condition] = (),
   ) -> rpc_api.BehaviourInitiatedResponse:
     """Initiates a learned behavior. Returns immediately with ticket_id.
 
     Args:
       query: Query containing the behavior name.
+      success_conditions: The skill ends as a success, which is rewarded, as
+        soon as any of these holds. It also ends when the operator presses a
+        button of the cuff pad: the knob for a success, or C for a failure.
     """
     query = rpc_api.OnlineSkillBehaviorQuery(
         skill_name=skill_name,
         skill_timeout_seconds=skill_timeout_seconds,
         enable_training=enable_training,
         enable_override=enable_override,
+        success_conditions=tuple(success_conditions),
     )
 
     result = _rpc_call(
@@ -3596,12 +3602,17 @@ class BehaviourClient:
       enable_training: bool = True,
       enable_override: bool = True,
       timeout: float | None = None,
+      *,
+      success_conditions: Sequence[rpc_api.Condition] = (),
   ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
     """#public Enqueue execution of a learned behavior and return a future.
 
     Args:
       query: Query containing the behavior name.
       timeout: Maximum seconds to wait for completion, or None for no limit.
+      success_conditions: The skill ends as a success, which is rewarded, as
+        soon as any of these holds. It also ends when the operator presses a
+        button of the cuff pad: the knob for a success, or C for a failure.
     """
     return self._submit_behaviour(
         lambda: self.initiate_online_skill_behavior(
@@ -3609,6 +3620,7 @@ class BehaviourClient:
             skill_timeout_seconds=skill_timeout_seconds,
             enable_training=enable_training,
             enable_override=enable_override,
+            success_conditions=success_conditions,
         ),
         timeout=timeout,
         behaviour_type="online_skill_behavior",
