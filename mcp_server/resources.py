@@ -22,7 +22,7 @@ def sdk_rpc_api() -> str:
 
 @server.mcp.resource("robot://sdk/futures")
 def sdk_futures() -> str:
-  """R2 Labs SDK futures — CancellableFuture and ArmSelection."""
+  """R2 Labs SDK futures — CancellableFuture and SingleThreadExecutor."""
   return (_SDK_DIR / "futures.py").read_text()
 
 

@@ -3,7 +3,7 @@
 This package provides:
 - RPC client/server infrastructure for robot communication
 - High-level client classes for robot control (Robot, BehaviourClient, etc.)
-- Async execution primitives (ArmExecutor, Future)
+- Async execution primitives (SingleThreadExecutor, Future)
 - Data models for queries and responses (rpc_api)
 """
 
@@ -13,7 +13,6 @@ from r2_labs.sdk.client import (
     AppliedForceLimitError,
     AprilTagCameraDetection,
     AprilTagClient,
-    ArmClient,
     BehaviourCancelledError,
     BehaviourFailedError,
     CollectDataClient,
@@ -32,9 +31,6 @@ from r2_labs.sdk.futures import FIRST_COMPLETED  # noqa: F401
 from r2_labs.sdk.futures import (
     ALL_COMPLETED,
     FIRST_EXCEPTION,
-    ArmExecutor,
-    ArmSelection,
-    ArmSide,
     Future,
     SingleThreadExecutor,
     as_completed,
@@ -58,7 +54,6 @@ __all__: list[str] = [
     "AppliedForceLimitError",
     "AprilTagCameraDetection",
     "AprilTagClient",
-    "ArmClient",
     "BehaviourCancelledError",
     "BehaviourClient",
     "BehaviourFailedError",
@@ -76,9 +71,6 @@ __all__: list[str] = [
     "ALL_COMPLETED",
     "FIRST_COMPLETED",
     "FIRST_EXCEPTION",
-    "ArmExecutor",
-    "ArmSelection",
-    "ArmSide",
     "Future",
     "SingleThreadExecutor",
     "as_completed",

@@ -26,9 +26,8 @@ async def _passthrough_run_sdk(ctx, fn, *args, **kwargs):
 
 def _invoke(tool, **tool_kwargs) -> None:
   """Run an MCP behaviour tool against a signature-enforcing SDK client."""
-  arm = mock.create_autospec(client.ArmClient, instance=True)
   robot = mock.MagicMock()
-  robot.arm = arm
+  robot.behaviour = mock.create_autospec(client.BehaviourClient, instance=True)
 
   with (
       mock.patch.object(server, "get_robot", return_value=robot),
@@ -39,8 +38,8 @@ def _invoke(tool, **tool_kwargs) -> None:
 
 def test_execute_visual_trajectory_matches_the_sdk_signature():
   # Regression: this forwarded `period_seconds`, which
-  # ArmClient.visual_trajectory_motion does not accept, so the tool failed on
-  # every call. Visual trajectories have no period concept at all.
+  # BehaviourClient.visual_trajectory_motion does not accept, so the tool
+  # failed on every call. Visual trajectories have no period concept at all.
   _invoke(
       behaviour.execute_visual_trajectory, visual_trajectory_name="pick_drive"
   )

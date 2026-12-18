@@ -63,7 +63,7 @@ async def open_gripper(
   robot = server.get_robot(ctx)
   future = await server.run_sdk(
       ctx,
-      robot.arm.open_gripper,
+      robot.behaviour.open_gripper,
       target_position=target_position,
       timeout=timeout_seconds,
   )
@@ -86,7 +86,7 @@ async def close_gripper(
   robot = server.get_robot(ctx)
   future = await server.run_sdk(
       ctx,
-      robot.arm.close_gripper,
+      robot.behaviour.close_gripper,
       target_position=target_position,
       timeout=timeout_seconds,
   )
@@ -102,7 +102,7 @@ async def go_to_neutral_pose(
   """Move the arm to its neutral pose."""
   robot = server.get_robot(ctx)
   future = await server.run_sdk(
-      ctx, robot.arm.go_to_neutral_pose, timeout=timeout_seconds
+      ctx, robot.behaviour.go_to_neutral_pose, timeout=timeout_seconds
   )
   result = await server.run_sdk(ctx, future.result)
   return json.dumps(serialization.serialize(result))
@@ -121,13 +121,11 @@ async def go_to_joints(
     timeout_seconds: max seconds to wait for completion.
   """
   robot = server.get_robot(ctx)
-  arm = server.get_arm(ctx)
   future = await server.run_sdk(
       ctx,
       robot.behaviour.go_to_joints,
       configuration=joint_positions,
       timeout=timeout_seconds,
-      arm=arm,
   )
   result = await server.run_sdk(ctx, future.result)
   return json.dumps(serialization.serialize(result))

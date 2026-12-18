@@ -1,11 +1,11 @@
 """Tests for the SDK column client's motion futures.
 
 Pins down what cancelling a column motion does and, as importantly, what it
-cannot tell you. ArmExecutor never marks its futures running, so cancel()
-always succeeds and _run_task discards whatever the task goes on to produce --
-which means no failure the cancel path discovers can reach result(). A caller
-who needs to know whether the column stopped calls cancel_ticket, which
-answers synchronously.
+cannot tell you. SingleThreadExecutor never marks its futures running, so
+cancel() always succeeds and _run_task discards whatever the task goes on to
+produce -- which means no failure the cancel path discovers can reach result().
+A caller who needs to know whether the column stopped calls cancel_ticket,
+which answers synchronously.
 """
 
 import pickle
@@ -103,10 +103,15 @@ def test_cancelling_a_queued_motion_issues_no_cancel_at_all() -> None:
   fake = _FakeRpcClient()
   column = _column_client(fake)
 
-  future = column.go_to(250.0)
-  future.cancel()
+  running = column.go_to(100.0)
+  assert fake.polling.wait(_STARTED_TIMEOUT_S), "the motion never started"
+  queued = column.go_to(250.0)
+  queued.cancel()
   fake.finish()
 
+  result = running.result(timeout=_STARTED_TIMEOUT_S)
+  assert result.info is not None
+  assert result.info.status is rpc_api.TicketStatus.COMPLETED
   assert not fake.cancelled_ticket_ids
 
 

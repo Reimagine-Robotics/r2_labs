@@ -273,10 +273,10 @@ class ColumnClient:
     # Column tickets live in the same cache as behaviour tickets, so waiting
     # and cancelling are the behaviour client's, reused rather than rebuilt.
     self._behaviour_client = behaviour_client
-    # A separate executor from the behaviour client's: that one serialises on
-    # arm slots, and a column motion needs no arm. Sharing it would make every
-    # column move queue behind whatever the left arm is doing. Column motions
-    # still serialise against each other, which is right for one actuator.
+    # A separate executor from the behaviour client's: that one serialises arm
+    # behaviours, and a column motion needs no arm. Sharing it would make every
+    # column move queue behind whatever the arm is doing. Column motions still
+    # serialise against each other, which is right for one actuator.
     self._executor: sdk_futures.SingleThreadExecutor = (
         sdk_futures.SingleThreadExecutor()
     )
@@ -426,9 +426,7 @@ class ColumnClient:
         _abandon(response.ticket_id)
       return self.wait_for_ticket(response.ticket_id, timeout=timeout)
 
-    return self._executor.submit_for_arm(
-        sdk_futures.ArmSelection.LEFT, _run, cancel_callback=_cancel_callback
-    )
+    return self._executor.submit(_run, cancel_callback=_cancel_callback)
 
 
 class QueryClient:
@@ -681,8 +679,8 @@ class VisualRecordingClient:
   To record scripted motion instead of hand guiding, use record(). Recording
   stops when the block exits, so wait for each motion inside it:
     with robot.visual_trajectory_recording.record("place"):
-      robot.arm.go_to_pose(...).result()
-      robot.arm.open_gripper().result()
+      robot.behaviour.go_to_pose(...).result()
+      robot.behaviour.open_gripper().result()
   """
 
   def __init__(self, rpc_client: client.BaseClient) -> None:
@@ -2677,7 +2675,6 @@ class BehaviourClient:
       self,
       initiate_fn: Callable[[], rpc_api.BehaviourInitiatedResponse],
       timeout: float | None,
-      arm: sdk_futures.ArmSide = sdk_futures.ArmSide.LEFT,
       behaviour_type: str = "behaviour",
   ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
     """Submit a behaviour for async execution and return a future.
@@ -2685,7 +2682,6 @@ class BehaviourClient:
     Args:
       initiate_fn: Function that initiates the behaviour and returns ticket.
       timeout: Maximum time to wait for completion, or None for no limit.
-      arm: Which arm(s) this behaviour requires.
       behaviour_type: Name for error messages.
 
     Returns:
@@ -2738,9 +2734,7 @@ class BehaviourClient:
       finally:
         cancellation.unregister_cancel(token)
 
-    return self._executor.submit_for_arm(
-        arm, _task, cancel_callback=_cancel_callback
-    )
+    return self._executor.submit(_task, cancel_callback=_cancel_callback)
 
   def cancel_behaviour(self, ticket_id: str) -> rpc_api.CancelTicketResponse:
     """Cancel a running behaviour by ticket ID.
@@ -3303,7 +3297,6 @@ class BehaviourClient:
       self,
       trajectory_name: str,
       timeout: float | None = None,
-      arm: sdk_futures.ArmSide = sdk_futures.ArmSide.LEFT,
       speed: float = 1.0,
       motion_type: rpc_api.TrajectoryMotionType = (
           rpc_api.TrajectoryMotionType.FULL
@@ -3323,7 +3316,6 @@ class BehaviourClient:
     Args:
       trajectory_name: Name of the trajectory in the library.
       timeout: Maximum seconds to wait for completion, or None for no limit.
-      arm: Which arm this behaviour requires.
       speed: Multiple of the standard rate for a FULL replay; 2.0 plays twice
         as fast, 0.5 half speed. Under steady pacing it scales the cruise (top)
         speed limit rather than the whole timeline, so short moves may not reach
@@ -3372,7 +3364,6 @@ class BehaviourClient:
             max_applied_force=max_applied_force,
         ),
         timeout=timeout,
-        arm=arm,
         behaviour_type="trajectory_motion",
     )
 
@@ -3381,7 +3372,6 @@ class BehaviourClient:
       visual_pose_name: str,
       period_seconds: float | None = None,
       timeout: float | None = None,
-      arm: sdk_futures.ArmSide = sdk_futures.ArmSide.LEFT,
       max_linear_error: float = 0.05,
       max_angular_error: float = 0.1,
       speed: float = 1.0,
@@ -3396,7 +3386,6 @@ class BehaviourClient:
         of a default `go_to_timeout_seconds`; passing it with any other timeout
         is an error.
       timeout: Maximum seconds to wait for completion, or None for no limit.
-      arm: Which arm this behaviour requires.
       speed: Multiplies the arm's standard go-to pace.
       go_to_timeout_seconds: The longest the move may take, from looking for
         the visual target to settling on it. It ends as soon as the arm
@@ -3412,7 +3401,6 @@ class BehaviourClient:
             go_to_timeout_seconds=go_to_timeout_seconds,
         ),
         timeout=timeout,
-        arm=arm,
         behaviour_type="visual_pose_motion",
     )
 
@@ -3420,7 +3408,6 @@ class BehaviourClient:
       self,
       visual_trajectory_name: str,
       timeout: float | None = None,
-      arm: sdk_futures.ArmSide = sdk_futures.ArmSide.LEFT,
       static_gripper: bool = False,
       steady_pacing: bool = False,
       allowance_factor: float = 1.0,
@@ -3451,7 +3438,6 @@ class BehaviourClient:
     Args:
       visual_trajectory_name: Name of the visual trajectory to execute.
       timeout: Maximum seconds to wait for completion, or None for no limit.
-      arm: Which arm this behaviour requires.
       speed: Multiple of the standard rate for a FULL replay; 2.0 plays twice
         as fast, 0.5 half speed. Under steady pacing it scales the cruise (top)
         speed limit rather than the whole timeline, so short moves may not reach
@@ -3511,7 +3497,6 @@ class BehaviourClient:
             max_dtw_path_cost=max_dtw_path_cost,
         ),
         timeout=timeout,
-        arm=arm,
         behaviour_type="visual_trajectory_motion",
     )
 
@@ -3519,21 +3504,18 @@ class BehaviourClient:
       self,
       target_position: float | None = None,
       timeout: float | None = None,
-      arm: sdk_futures.ArmSide = sdk_futures.ArmSide.LEFT,
   ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
     """#public Enqueue open gripper and return a future.
 
     Args:
       target_position: Target gripper position, or None for default.
       timeout: Maximum seconds to wait for completion, or None for no limit.
-      arm: Which arm this behaviour requires.
     """
     return self._submit_behaviour(
         lambda: self.initiate_open_gripper(
             target_position=target_position,
         ),
         timeout=timeout,
-        arm=arm,
         behaviour_type="open_gripper",
     )
 
@@ -3541,21 +3523,18 @@ class BehaviourClient:
       self,
       target_position: float | None = None,
       timeout: float | None = None,
-      arm: sdk_futures.ArmSide = sdk_futures.ArmSide.LEFT,
   ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
     """#public Enqueue close gripper and return a future.
 
     Args:
       target_position: Target gripper position, or None for default.
       timeout: Maximum seconds to wait for completion, or None for no limit.
-      arm: Which arm this behaviour requires.
     """
     return self._submit_behaviour(
         lambda: self.initiate_close_gripper(
             target_position=target_position,
         ),
         timeout=timeout,
-        arm=arm,
         behaviour_type="close_gripper",
     )
 
@@ -3563,21 +3542,18 @@ class BehaviourClient:
       self,
       configuration: np.ndarray | Sequence[float],
       timeout: float | None = None,
-      arm: sdk_futures.ArmSide = sdk_futures.ArmSide.LEFT,
   ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
     """#public Enqueue go to joints and return a future.
 
     Args:
       configuration: Target joint configuration for the arm.
       timeout: Maximum seconds to wait for completion, or None for no limit.
-      arm: Which arm this behaviour requires.
     """
     return self._submit_behaviour(
         lambda: self.initiate_go_to_joints(
             configuration=configuration,
         ),
         timeout=timeout,
-        arm=arm,
     )
 
   def go_to_pose(
@@ -3586,7 +3562,6 @@ class BehaviourClient:
       rotation: np.ndarray | Sequence[float],
       rotation_tolerance: float | None = None,
       timeout: float | None = None,
-      arm: sdk_futures.ArmSide = sdk_futures.ArmSide.LEFT,
   ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
     """#public Enqueue a tooltip move to a cartesian pose and return a future.
 
@@ -3603,7 +3578,6 @@ class BehaviourClient:
       rotation_tolerance: How far, in radians, the achieved rotation may sit
         from the requested one. Defaults to 0.1 rad.
       timeout: Maximum seconds to wait for completion, or None for no limit.
-      arm: Which arm this behaviour requires.
     """
     return self._submit_behaviour(
         lambda: self.initiate_go_to_pose(
@@ -3612,7 +3586,6 @@ class BehaviourClient:
             rotation_tolerance=rotation_tolerance,
         ),
         timeout=timeout,
-        arm=arm,
         behaviour_type="go_to_pose",
     )
 
@@ -3623,14 +3596,12 @@ class BehaviourClient:
       enable_training: bool = True,
       enable_override: bool = True,
       timeout: float | None = None,
-      arm: sdk_futures.ArmSide = sdk_futures.ArmSide.LEFT,
   ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
     """#public Enqueue execution of a learned behavior and return a future.
 
     Args:
       query: Query containing the behavior name.
       timeout: Maximum seconds to wait for completion, or None for no limit.
-      arm: Which arm this behaviour requires.
     """
     return self._submit_behaviour(
         lambda: self.initiate_online_skill_behavior(
@@ -3640,7 +3611,6 @@ class BehaviourClient:
             enable_override=enable_override,
         ),
         timeout=timeout,
-        arm=arm,
         behaviour_type="online_skill_behavior",
     )
 
@@ -3648,37 +3618,31 @@ class BehaviourClient:
       self,
       query: rpc_api.ExecuteLearnedBehaviorQuery,
       timeout: float | None = None,
-      arm: sdk_futures.ArmSide = sdk_futures.ArmSide.LEFT,
   ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
     """#public Enqueue execution of a learned behavior and return a future.
 
     Args:
       query: Query containing the behavior name.
       timeout: Maximum seconds to wait for completion, or None for no limit.
-      arm: Which arm this behaviour requires.
     """
     return self._submit_behaviour(
         lambda: self.initiate_execute_learned_behavior(query),
         timeout=timeout,
-        arm=arm,
         behaviour_type="execute_learned_behavior",
     )
 
   def go_to_neutral_pose(
       self,
       timeout: float | None = None,
-      arm: sdk_futures.ArmSide = sdk_futures.ArmSide.LEFT,
   ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
     """#public Enqueue go to neutral pose and return a future.
 
     Args:
       timeout: Maximum seconds to wait for completion, or None for no limit.
-      arm: Which arm this behaviour requires.
     """
     return self._submit_behaviour(
         self.initiate_go_to_neutral_pose,
         timeout=timeout,
-        arm=arm,
         behaviour_type="go_to_neutral_pose",
     )
 
@@ -3688,7 +3652,6 @@ class BehaviourClient:
       threshold: float = 0.1,
       period_seconds: float = 0.0,
       timeout: float | None = None,
-      arm: sdk_futures.ArmSide = sdk_futures.ArmSide.LEFT,
   ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
     """Align leader arm with follower and return a future.
 
@@ -3699,7 +3662,6 @@ class BehaviourClient:
         commanded leader target from its initial position to the follower
         position. Zero sends the final target immediately.
       timeout: Maximum seconds to wait for completion, or None for no limit.
-      arm: Which arm this behaviour requires.
     """
     return self._submit_behaviour(
         lambda: self.initiate_align_leader_with_follower(
@@ -3708,14 +3670,12 @@ class BehaviourClient:
             period_seconds=period_seconds,
         ),
         timeout=timeout,
-        arm=arm,
         behaviour_type="align_leader_with_follower",
     )
 
   def joint_zeroing(
       self,
       timeout_seconds: float = 360.0,
-      arm: sdk_futures.ArmSide = sdk_futures.ArmSide.LEFT,
   ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
     """#public Enqueue joint zeroing and return a future.
 
@@ -3727,12 +3687,10 @@ class BehaviourClient:
 
     Args:
       timeout_seconds: Maximum seconds to wait for joint zeroing.
-      arm: Which arm this behaviour requires.
     """
     return self._submit_behaviour(
         lambda: self.initiate_joint_zeroing(timeout_seconds=timeout_seconds),
         timeout=None,
-        arm=arm,
         behaviour_type="joint_zeroing",
     )
 
@@ -3742,7 +3700,6 @@ class BehaviourClient:
       min_depth_mm: float = 250.0,
       max_depth_mm: float = 1000.0,
       num_samples: int = 150,
-      arm: sdk_futures.ArmSide = sdk_futures.ArmSide.LEFT,
   ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
     """#public Enqueue a camera calibration and return a future.
 
@@ -3759,7 +3716,6 @@ class BehaviourClient:
       min_depth_mm: Image regions nearer than this are ignored.
       max_depth_mm: Image regions further than this are ignored.
       num_samples: How many arm poses to sample at, an even number.
-      arm: Which arm this behaviour requires.
     """
     return self._submit_behaviour(
         lambda: self.initiate_camera_calibration(
@@ -3769,14 +3725,12 @@ class BehaviourClient:
             num_samples=num_samples,
         ),
         timeout=None,
-        arm=arm,
         behaviour_type="camera_calibration",
     )
 
   def hold_still(
       self,
       timeout_seconds: float,
-      arm: sdk_futures.ArmSide = sdk_futures.ArmSide.LEFT,
   ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
     """#public Enqueue hold still and return a future.
 
@@ -3784,14 +3738,12 @@ class BehaviourClient:
 
     Args:
       timeout_seconds: How long to hold the arm still before ending.
-      arm: Which arm this behaviour requires.
     """
     return self._submit_behaviour(
         lambda: self.initiate_hold_still(
             timeout_seconds=timeout_seconds,
         ),
         timeout=None,
-        arm=arm,
         behaviour_type="hold_still",
     )
 
@@ -3799,7 +3751,6 @@ class BehaviourClient:
       self,
       inputs: Collection[rpc_api.OperatorInput],
       timeout_seconds: float | None = None,
-      arm: sdk_futures.ArmSide = sdk_futures.ArmSide.LEFT,
   ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
     """#public Enqueue hold and wait for input and return a future.
 
@@ -3812,7 +3763,6 @@ class BehaviourClient:
       inputs: The inputs, a press of any of which ends the hold.
       timeout_seconds: How long to wait for a press before failing, or None to
         wait until cancelled.
-      arm: Which arm this behaviour requires.
     """
     return self._submit_behaviour(
         lambda: self.initiate_hold_and_wait_for_input(
@@ -3820,7 +3770,6 @@ class BehaviourClient:
             timeout_seconds=timeout_seconds,
         ),
         timeout=None,
-        arm=arm,
         behaviour_type="hold_and_wait_for_input",
     )
 
@@ -3831,7 +3780,6 @@ class BehaviourClient:
       teleop_device: rpc_api.TeleopDevice = rpc_api.TeleopDevice.SPACENAV,
       extra_tags: Sequence[str] = (),
       wait_for_write_confirmation: bool = False,
-      arm: sdk_futures.ArmSide = sdk_futures.ArmSide.LEFT,
   ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
     """#public Enqueue record data and return a future.
 
@@ -3849,7 +3797,6 @@ class BehaviourClient:
       extra_tags: Tags added to the recorded episode.
       wait_for_write_confirmation: Whether the episode is held back as a
         pending episode until it is confirmed, rather than saved straight away.
-      arm: Which arm this behaviour requires.
     """
     return self._submit_behaviour(
         lambda: self.initiate_record_data(
@@ -3860,7 +3807,6 @@ class BehaviourClient:
             wait_for_write_confirmation=wait_for_write_confirmation,
         ),
         timeout=None,
-        arm=arm,
         behaviour_type="record_data",
     )
 
@@ -3868,14 +3814,12 @@ class BehaviourClient:
       self,
       object_names: Sequence[str],
       timeout_seconds: float = 30.0,
-      arm: sdk_futures.ArmSide = sdk_futures.ArmSide.LEFT,
   ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
     """#public Enqueue wait for object and return a future.
 
     Args:
       object_names: Names of objects to wait for (any match succeeds).
       timeout_seconds: Maximum seconds to wait for detection.
-      arm: Which arm this behaviour requires.
     """
     return self._submit_behaviour(
         lambda: self.initiate_wait_for_object(
@@ -3883,7 +3827,6 @@ class BehaviourClient:
             timeout_seconds=timeout_seconds,
         ),
         timeout=None,
-        arm=arm,
         behaviour_type="wait_for_object",
     )
 
@@ -4822,409 +4765,6 @@ class ProgressPredictionTrainerClient:
     return result
 
 
-class ArmClient:
-  """Arm-scoped client for behaviour/query calls.
-
-  Wraps BehaviourClient methods to automatically specify the arm parameter.
-  """
-
-  def __init__(
-      self,
-      behaviour_client: BehaviourClient,
-      arm: sdk_futures.ArmSide,
-      query_client: QueryClient,
-  ) -> None:
-    """Initialize the arm client.
-
-    Args:
-      behaviour_client: The behaviour client to delegate to.
-      arm: Which arm this client is scoped to.
-      query_client: Query client for synchronous operations.
-    """
-    self._behaviour_client = behaviour_client
-    self._arm = arm
-    self._query_client = query_client
-
-  def trajectory_motion(
-      self,
-      trajectory_name: str,
-      timeout: float | None = None,
-      speed: float = 1.0,
-      motion_type: rpc_api.TrajectoryMotionType = (
-          rpc_api.TrajectoryMotionType.FULL
-      ),
-      static_gripper: bool = False,
-      go_to_duration: float | None = None,
-      steady_pacing: bool = False,
-      allowance_factor: float = 1.0,
-      max_linear_error: float = 0.05,
-      max_angular_error: float = 0.2,
-      go_to_timeout_seconds: float = rpc_api.DEFAULT_GO_TO_TIMEOUT_SECONDS,
-      go_to_start_first: bool = True,
-      max_applied_force: float | None = None,
-  ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
-    """Execute a trajectory motion and return a future.
-
-    Args:
-      trajectory_name: Name of the trajectory in the library.
-      timeout: Maximum seconds to wait for completion, or None for no limit.
-      speed: Multiple of the standard rate for a FULL replay; 2.0 plays twice
-        as fast, 0.5 half speed. Under steady pacing it scales the cruise (top)
-        speed limit rather than the whole timeline, so short moves may not reach
-        it. 1.0 replays as recorded. For a go-to it multiplies the arm's
-        standard pace.
-      motion_type: How to execute the trajectory.
-      static_gripper: Whether to keep the gripper static.
-      go_to_duration: Deprecated: use `go_to_timeout_seconds`. Read as a
-        timeout of at least `rpc_api.DEFAULT_GO_TO_TIMEOUT_SECONDS`, in place
-        of a default `go_to_timeout_seconds`; passing it with any other timeout
-        is an error.
-      steady_pacing: Replay a FULL motion at the robot's steady traverse rate
-        instead of the taught pace, speeding up slowly taught stretches while
-        grasps and presses keep their timing. Applies to FULL only.
-      allowance_factor: How much more coarsely than the recording steady pacing
-        may cut a corner (>= 1.0). Ignored unless steady_pacing.
-      go_to_timeout_seconds: The longest a GO_TO_START / GO_TO_END move, or
-        the move to the start before a FULL replay, may take. It ends as soon
-        as the arm arrives, and fails if it hasn't by then.
-      go_to_start_first: Whether a FULL replay first moves to the trajectory's
-        start pose, holding the gripper. Ignored for a relative trajectory,
-        which starts wherever the arm is.
-      max_applied_force: Force in newtons at the tool centre point, on any world
-        axis relative to the start of the motion, held for three arm readings,
-        above which the motion stops and fails with AppliedForceLimitError. A
-        limited motion also fails if the arm cannot measure force. None only
-        reports peak_applied_force.
-    """
-    return self._behaviour_client.trajectory_motion(
-        trajectory_name=trajectory_name,
-        timeout=timeout,
-        arm=self._arm,
-        speed=speed,
-        motion_type=motion_type,
-        static_gripper=static_gripper,
-        go_to_duration=go_to_duration,
-        steady_pacing=steady_pacing,
-        allowance_factor=allowance_factor,
-        max_linear_error=max_linear_error,
-        max_angular_error=max_angular_error,
-        go_to_timeout_seconds=go_to_timeout_seconds,
-        go_to_start_first=go_to_start_first,
-        max_applied_force=max_applied_force,
-    )
-
-  def visual_pose_motion(
-      self,
-      visual_pose_name: str,
-      period_seconds: float | None = None,
-      timeout: float | None = None,
-      max_linear_error: float = 0.05,
-      max_angular_error: float = 0.1,
-      speed: float = 1.0,
-      go_to_timeout_seconds: float = rpc_api.DEFAULT_GO_TO_TIMEOUT_SECONDS,
-  ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
-    """Execute a visual pose motion and return a future.
-
-    Args:
-      visual_pose_name: Name of the visual pose in the library.
-      period_seconds: Deprecated: use `go_to_timeout_seconds`. Read as a
-        timeout of at least `rpc_api.DEFAULT_GO_TO_TIMEOUT_SECONDS`, in place
-        of a default `go_to_timeout_seconds`; passing it with any other timeout
-        is an error.
-      timeout: Maximum seconds to wait for completion, or None for no limit.
-      speed: Multiplies the arm's standard go-to pace.
-      go_to_timeout_seconds: The longest the move may take, from looking for
-        the visual target to settling on it. It ends as soon as the arm
-        arrives.
-    """
-    return self._behaviour_client.visual_pose_motion(
-        visual_pose_name=visual_pose_name,
-        period_seconds=period_seconds,
-        timeout=timeout,
-        arm=self._arm,
-        max_linear_error=max_linear_error,
-        max_angular_error=max_angular_error,
-        speed=speed,
-        go_to_timeout_seconds=go_to_timeout_seconds,
-    )
-
-  def visual_trajectory_motion(
-      self,
-      visual_trajectory_name: str,
-      timeout: float | None = None,
-      static_gripper: bool = False,
-      steady_pacing: bool = False,
-      allowance_factor: float = 1.0,
-      motion_type: rpc_api.TrajectoryMotionType = rpc_api.TrajectoryMotionType.FULL,
-      max_linear_error: float = 0.05,
-      max_angular_error: float = 0.2,
-      max_consecutive_missed_matches: int | None = (
-          rpc_api.DEFAULT_MAX_CONSECUTIVE_MISSED_MATCHES
-      ),
-      *,
-      speed: float = 1.0,
-      go_to_start_first: bool = True,
-      go_to_duration: float | None = None,
-      go_to_timeout_seconds: float = rpc_api.DEFAULT_GO_TO_TIMEOUT_SECONDS,
-      rgb_mask_type: rpc_api.VisualTrajectoryRgbMaskType = (
-          rpc_api.VisualTrajectoryRgbMaskType.CROP_TO_MASK
-      ),
-      do_pcl: bool = False,
-      max_applied_force: float | None = None,
-  ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
-    """Execute a visual trajectory motion and return a future.
-
-    The future's result carries what the matcher saw as
-    `result().info.visual_motion_report`; a failed motion's
-    BehaviourFailedError carries it as `visual_motion_report`.
-
-    Args:
-      visual_trajectory_name: Name of the visual trajectory in the library.
-      timeout: Maximum seconds to wait for completion, or None for no limit.
-      speed: Multiple of the standard rate for a FULL replay; 2.0 plays twice
-        as fast, 0.5 half speed. Under steady pacing it scales the cruise (top)
-        speed limit rather than the whole timeline, so short moves may not reach
-        it. 1.0 replays as recorded. For a go-to it multiplies the arm's
-        standard pace.
-      static_gripper: Whether to keep the gripper static.
-      steady_pacing: Whether to replay at the robot's steady traverse rate
-        instead of the taught pace, speeding up slowly taught stretches.
-      motion_type: FULL plays the entire trajectory. GO_TO_START uses visual
-        servoing to move to the first frame. GO_TO_END uses visual servoing
-        to move to the last frame.
-      max_consecutive_missed_matches: Number of consecutive visual matching
-        attempts with no correspondences at which the motion fails. None allows
-        the motion to continue open-loop until the reference is visible again.
-      go_to_duration: Deprecated: use `go_to_timeout_seconds`. Read as a
-        timeout of at least `rpc_api.DEFAULT_GO_TO_TIMEOUT_SECONDS`, in place
-        of a default `go_to_timeout_seconds`; passing it with any other timeout
-        is an error.
-      go_to_timeout_seconds: The longest a GO_TO_START / GO_TO_END move, or
-        the go-to-start before a FULL replay, may take, from looking for the
-        visual target to settling on it. It ends as soon as the arm arrives.
-      go_to_start_first: Whether a FULL replay first servos to the first
-        frame. Ignored when the object isn't in view in the first frame.
-      rgb_mask_type: How the recorded target image is masked before UFM
-        matching.
-      do_pcl: Whether to refine UFM matches with point cloud matching.
-      max_applied_force: Force in newtons at the tool centre point, on any world
-        axis relative to the start of the motion, held for three arm readings,
-        above which the motion stops and fails with AppliedForceLimitError. A
-        limited motion also fails if the arm cannot measure force. None only
-        reports peak_applied_force.
-    """
-    return self._behaviour_client.visual_trajectory_motion(
-        visual_trajectory_name=visual_trajectory_name,
-        timeout=timeout,
-        arm=self._arm,
-        speed=speed,
-        static_gripper=static_gripper,
-        steady_pacing=steady_pacing,
-        allowance_factor=allowance_factor,
-        motion_type=motion_type,
-        max_linear_error=max_linear_error,
-        max_angular_error=max_angular_error,
-        max_consecutive_missed_matches=max_consecutive_missed_matches,
-        go_to_start_first=go_to_start_first,
-        max_applied_force=max_applied_force,
-        go_to_duration=go_to_duration,
-        go_to_timeout_seconds=go_to_timeout_seconds,
-        rgb_mask_type=rgb_mask_type,
-        do_pcl=do_pcl,
-    )
-
-  def open_gripper(
-      self,
-      target_position: float | None = None,
-      timeout: float | None = None,
-  ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
-    """Open the gripper and return a future.
-
-    Args:
-      target_position: Target gripper position, or None for default.
-      timeout: Maximum seconds to wait for completion, or None for no limit.
-    """
-    return self._behaviour_client.open_gripper(
-        target_position=target_position,
-        timeout=timeout,
-        arm=self._arm,
-    )
-
-  def close_gripper(
-      self,
-      target_position: float | None = None,
-      timeout: float | None = None,
-  ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
-    """Close the gripper and return a future.
-
-    Args:
-      target_position: Target gripper position, or None for default.
-      timeout: Maximum seconds to wait for completion, or None for no limit.
-    """
-    return self._behaviour_client.close_gripper(
-        target_position=target_position,
-        timeout=timeout,
-        arm=self._arm,
-    )
-
-  def go_to_pose(
-      self,
-      position: np.ndarray | Sequence[float],
-      rotation: np.ndarray | Sequence[float],
-      rotation_tolerance: float | None = None,
-      timeout: float | None = None,
-  ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
-    """Move the tooltip to a cartesian pose and return a future.
-
-    The pose is expressed in the world frame, whose origin is the robot base
-    and whose z axis points up. The gripper is left where it is.
-
-    Args:
-      position: Target tooltip position [x, y, z] in metres.
-      rotation: Target tooltip rotation as a quaternion [w, x, y, z].
-      rotation_tolerance: How far, in radians, the achieved rotation may sit
-        from the requested one. Defaults to 0.1 rad.
-      timeout: Maximum seconds to wait for completion, or None for no limit.
-    """
-    return self._behaviour_client.go_to_pose(
-        position=position,
-        rotation=rotation,
-        rotation_tolerance=rotation_tolerance,
-        timeout=timeout,
-        arm=self._arm,
-    )
-
-  def go_to_neutral_pose(
-      self,
-      timeout: float | None = None,
-  ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
-    """Move the arm to a neutral pose and return a future.
-
-    Args:
-      timeout: Maximum seconds to wait for completion, or None for no limit.
-    """
-    return self._behaviour_client.go_to_neutral_pose(
-        timeout=timeout, arm=self._arm
-    )
-
-  def align_leader_with_follower(
-      self,
-      timeout_seconds: float = 5.0,
-      threshold: float = 0.1,
-      period_seconds: float = 0.0,
-      timeout: float | None = None,
-  ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
-    """Align leader arm with follower and return a future.
-
-    Args:
-      timeout_seconds: Maximum seconds for alignment to complete.
-      threshold: Joint position threshold for alignment.
-      period_seconds: Duration over which to linearly interpolate the
-        commanded leader target from its initial position to the follower
-        position. Zero sends the final target immediately.
-      timeout: Maximum seconds to wait for completion, or None for no limit.
-    """
-    return self._behaviour_client.align_leader_with_follower(
-        timeout_seconds=timeout_seconds,
-        threshold=threshold,
-        period_seconds=period_seconds,
-        timeout=timeout,
-        arm=self._arm,
-    )
-
-  def wait_for_object(
-      self,
-      object_names: Sequence[str],
-      timeout_seconds: float = 30.0,
-  ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
-    """Wait until an object is detected and return a future.
-
-    Args:
-      object_names: Names of objects to wait for (any match succeeds).
-      timeout_seconds: Maximum seconds to wait for detection.
-    """
-    return self._behaviour_client.wait_for_object(
-        object_names=object_names,
-        timeout_seconds=timeout_seconds,
-        arm=self._arm,
-    )
-
-  def hold_still(
-      self,
-      timeout_seconds: float,
-  ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
-    """Hold the arm still at its current pose for a duration.
-
-    Args:
-      timeout_seconds: How long to hold the arm still before ending.
-    """
-    return self._behaviour_client.hold_still(
-        timeout_seconds=timeout_seconds,
-        arm=self._arm,
-    )
-
-  def hold_and_wait_for_input(
-      self,
-      inputs: Collection[rpc_api.OperatorInput],
-      timeout_seconds: float | None = None,
-  ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
-    """Hold the arm still until the operator presses one of the given inputs.
-
-    Args:
-      inputs: The inputs, a press of any of which ends the hold.
-      timeout_seconds: How long to wait for a press before failing, or None to
-        wait until cancelled.
-    """
-    return self._behaviour_client.hold_and_wait_for_input(
-        inputs=inputs,
-        timeout_seconds=timeout_seconds,
-        arm=self._arm,
-    )
-
-  def record_data(
-      self,
-      entry_prefix: str,
-      stop_inputs: Collection[rpc_api.OperatorInput],
-      teleop_device: rpc_api.TeleopDevice = rpc_api.TeleopDevice.SPACENAV,
-      extra_tags: Sequence[str] = (),
-      wait_for_write_confirmation: bool = False,
-  ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
-    """Record an episode of the operator driving the arm with a teleop device.
-
-    Args:
-      entry_prefix: The prefix of the recorded episode's entry id.
-      stop_inputs: The inputs, a press of any of which ends the recording.
-      teleop_device: The device the operator drives the arm with.
-      extra_tags: Tags added to the recorded episode.
-      wait_for_write_confirmation: Whether the episode is held back as a
-        pending episode until it is confirmed, rather than saved straight away.
-    """
-    return self._behaviour_client.record_data(
-        entry_prefix=entry_prefix,
-        stop_inputs=stop_inputs,
-        teleop_device=teleop_device,
-        extra_tags=extra_tags,
-        wait_for_write_confirmation=wait_for_write_confirmation,
-        arm=self._arm,
-    )
-
-  def can_see_object(
-      self,
-      object_names: Sequence[str],
-      timeout_seconds: float = 15.0,
-  ) -> rpc_api.CanSeeObjectResponse:
-    """Check if any of the specified objects are visible (blocking).
-
-    Args:
-      object_names: Names of objects to look for.
-      timeout_seconds: Maximum seconds to wait for detection.
-    """
-    return self._query_client.can_see_object(
-        object_names=object_names,
-        timeout_seconds=timeout_seconds,
-    )
-
-
 class Robot:
   """#public Main client for robot control, aggregating all sub-clients.
 
@@ -5234,7 +4774,7 @@ class Robot:
   Example:
     robot = Robot("tcp://localhost:7532", "tcp://localhost:7533")
     robot.activate()
-    robot.arm.open_gripper().result()
+    robot.behaviour.open_gripper().result()
   """
 
   def __init__(
@@ -5245,7 +4785,6 @@ class Robot:
       use_compression: bool = False,
       timeout: int = 5000,
       query_timeout: int | None = None,
-      primary_arm: sdk_futures.ArmSide = sdk_futures.ArmSide.LEFT,
   ):
     """#public Initialize the robot client.
 
@@ -5260,7 +4799,6 @@ class Robot:
       use_compression: Whether to compress RPC payloads with zstd.
       timeout: Default timeout in milliseconds for RPC calls.
       query_timeout: Timeout for query server, defaults to timeout if None.
-      primary_arm: Arm selection exposed by the `arm` property.
     """
     # Store configuration for lazy client creation
     self._server_address = server_address
@@ -5271,7 +4809,6 @@ class Robot:
     self._query_timeout = (
         query_timeout if query_timeout is not None else timeout
     )
-    self._primary_arm_side = primary_arm
 
     # Eagerly create and ping the main server client to verify connectivity
     self._base_client = client.BaseClient(
@@ -5454,34 +4991,6 @@ class Robot:
   def progress_trainer(self) -> ProgressPredictionTrainerClient:
     """#public Client for progress prediction model training."""
     return ProgressPredictionTrainerClient(self._training_client)
-
-  @functools.cached_property
-  def left_arm(self) -> ArmClient:
-    """Client for left arm control."""
-    return ArmClient(
-        self.behaviour,
-        sdk_futures.ArmSide.LEFT,
-        query_client=self.query,
-    )
-
-  @functools.cached_property
-  def right_arm(self) -> ArmClient:
-    """Client for right arm control."""
-    return ArmClient(
-        self.behaviour,
-        sdk_futures.ArmSide.RIGHT,
-        query_client=self.query,
-    )
-
-  @property
-  def arm(self) -> ArmClient:
-    """#public Primary arm client for single-arm usage."""
-    if self._primary_arm_side == sdk_futures.ArmSide.LEFT:
-      return self.left_arm
-    elif self._primary_arm_side == sdk_futures.ArmSide.RIGHT:
-      return self.right_arm
-    else:
-      raise ValueError(f"unsupported primary arm: {self._primary_arm_side}")
 
   def add_visual_pose_from_frame(
       self,

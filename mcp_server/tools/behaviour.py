@@ -47,7 +47,7 @@ async def execute_trajectory(
   mt = server.parse_enum(rpc_api.TrajectoryMotionType, motion_type)
   future = await server.run_sdk(
       ctx,
-      robot.arm.trajectory_motion,
+      robot.behaviour.trajectory_motion,
       trajectory_name=trajectory_name,
       timeout=timeout_seconds,
       speed=speed,
@@ -84,7 +84,7 @@ async def execute_visual_trajectory(
   mt = server.parse_enum(rpc_api.TrajectoryMotionType, motion_type)
   future = await server.run_sdk(
       ctx,
-      robot.arm.visual_trajectory_motion,
+      robot.behaviour.visual_trajectory_motion,
       visual_trajectory_name=visual_trajectory_name,
       timeout=timeout_seconds,
       static_gripper=static_gripper,
@@ -113,7 +113,7 @@ async def execute_visual_pose_motion(
   robot = server.get_robot(ctx)
   future = await server.run_sdk(
       ctx,
-      robot.arm.visual_pose_motion,
+      robot.behaviour.visual_pose_motion,
       visual_pose_name=visual_pose_name,
       timeout=timeout_seconds,
       speed=speed,
@@ -140,7 +140,6 @@ async def execute_learned_behavior(
       server reports wire_format='bc'.
   """
   robot = server.get_robot(ctx)
-  arm = server.get_arm(ctx)
   query = rpc_api.ExecuteLearnedBehaviorQuery(
       model_id=model_id,
       timeout_seconds=timeout_seconds,
@@ -151,7 +150,6 @@ async def execute_learned_behavior(
       robot.behaviour.execute_learned_behavior,
       query=query,
       timeout=timeout_seconds,
-      arm=arm,
   )
   return await _execute_behaviour(ctx, future)
 

@@ -1,12 +1,10 @@
 """Tests for BehaviourClient failure propagation through futures."""
 
 import pickle
-from unittest import mock
 
 import pytest
 
 from r2_labs.sdk import client as sdk_client
-from r2_labs.sdk import futures as sdk_futures
 from r2_labs.sdk import rpc_api
 
 _INITIATE_FN = "behaviour.trajectory_motion"
@@ -249,78 +247,6 @@ def test_visual_trajectory_motion_forwards_matching_options(
       == rpc_api.VisualTrajectoryRgbMaskType.REMOVE_BACKGROUND
   )
   assert captured_query.do_pcl is True
-
-
-def test_arm_client_visual_trajectory_motion_forwards_all_kwargs() -> None:
-  # The replay notebook calls robot.arm.visual_trajectory_motion(...), so the
-  # wrapper must forward every argument to the behaviour client.
-  behaviour_client = mock.create_autospec(
-      sdk_client.BehaviourClient, instance=True
-  )
-  arm_client = sdk_client.ArmClient(
-      behaviour_client,
-      sdk_futures.ArmSide.LEFT,
-      mock.create_autospec(sdk_client.QueryClient, instance=True),
-  )
-
-  arm_client.visual_trajectory_motion(
-      visual_trajectory_name="open-loop",
-      timeout=1.5,
-      static_gripper=True,
-      motion_type=rpc_api.TrajectoryMotionType.GO_TO_START,
-      max_linear_error=0.01,
-      max_angular_error=0.02,
-      max_consecutive_missed_matches=None,
-      max_applied_force=52.0,
-      steady_pacing=True,
-      allowance_factor=2.0,
-      go_to_timeout_seconds=12.0,
-      go_to_start_first=False,
-      rgb_mask_type=rpc_api.VisualTrajectoryRgbMaskType.CROP_TO_MASK,
-      do_pcl=True,
-  )
-
-  _, forwarded = behaviour_client.visual_trajectory_motion.call_args
-  assert forwarded == {
-      "visual_trajectory_name": "open-loop",
-      "timeout": 1.5,
-      "arm": sdk_futures.ArmSide.LEFT,
-      "speed": 1.0,
-      "static_gripper": True,
-      "motion_type": rpc_api.TrajectoryMotionType.GO_TO_START,
-      "max_linear_error": 0.01,
-      "max_angular_error": 0.02,
-      "max_consecutive_missed_matches": None,
-      "max_applied_force": 52.0,
-      "steady_pacing": True,
-      "allowance_factor": 2.0,
-      "go_to_duration": None,
-      "go_to_timeout_seconds": 12.0,
-      "go_to_start_first": False,
-      "rgb_mask_type": rpc_api.VisualTrajectoryRgbMaskType.CROP_TO_MASK,
-      "do_pcl": True,
-  }
-
-
-def test_arm_client_visual_trajectory_motion_positional_arg_is_not_speed() -> (
-    None
-):
-  # `speed` is keyword-only, so a third positional argument still binds
-  # static_gripper as it did before speed existed, not the new field.
-  behaviour_client = mock.create_autospec(
-      sdk_client.BehaviourClient, instance=True
-  )
-  arm_client = sdk_client.ArmClient(
-      behaviour_client,
-      sdk_futures.ArmSide.LEFT,
-      mock.create_autospec(sdk_client.QueryClient, instance=True),
-  )
-
-  arm_client.visual_trajectory_motion("open-loop", 1.5, True)
-
-  _, forwarded = behaviour_client.visual_trajectory_motion.call_args
-  assert forwarded["static_gripper"] is True
-  assert forwarded["speed"] == 1.0
 
 
 _VISUAL_INITIATE_FN = "behaviour.visual_trajectory_motion"
