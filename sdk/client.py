@@ -1436,6 +1436,41 @@ class CalibrationClient:
     return result
 
 
+class SequenceClient:
+  """#public Client for the robot's sequence.
+
+  The robot keeps one sequence, which every screen and agent connected to it
+  edits. A change names the revision it was based on and
+  is refused if the sequence has changed since.
+  """
+
+  def __init__(self, rpc_client: client.BaseClient) -> None:
+    self._rpc_client = rpc_client
+
+  def get(self) -> rpc_api.Sequence:
+    """#public The robot's in-progress sequence and its revision."""
+    result = _rpc_call(self._rpc_client, "sequence.get")
+    assert isinstance(result, rpc_api.SequenceResponse)
+    return result.sequence
+
+  def replace(
+      self, revision: int, steps: list[rpc_api.SequenceStep]
+  ) -> rpc_api.SequenceResponse:
+    """#public Replace the sequence's steps, based on the `revision` read.
+
+    A step with `host=None` runs on this robot. Refused with `error_code`
+    "conflict" if the sequence has changed since `revision`; the response then
+    carries the current sequence.
+    """
+    result = _rpc_call(
+        self._rpc_client,
+        "sequence.replace",
+        rpc_api.ReplaceSequenceQuery(revision=revision, steps=steps),
+    )
+    assert isinstance(result, rpc_api.SequenceResponse)
+    return result
+
+
 class HardwareHealthClient:
   """Client for hardware health status."""
 
@@ -4953,6 +4988,11 @@ class Robot:
   def calibration(self) -> CalibrationClient:
     """#public Client for camera calibrations."""
     return CalibrationClient(self._base_client)
+
+  @functools.cached_property
+  def sequence(self) -> SequenceClient:
+    """#public Client for the robot's sequence."""
+    return SequenceClient(self._base_client)
 
   @functools.cached_property
   def object_library(self) -> ObjectLibraryClient:

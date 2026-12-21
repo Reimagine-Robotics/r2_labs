@@ -2209,6 +2209,35 @@ class Sequence:
 
 
 @dataclasses.dataclass
+class ReplaceSequenceQuery:
+  """Replace the sequence's steps, based on the revision the caller read."""
+
+  revision: int
+  steps: list[SequenceStep]
+
+
+# Why a change to a sequence was refused: it changed since the caller read it,
+# or the steps are malformed.
+SequenceError = Literal["conflict", "invalid_request"]
+
+
+@dataclasses.dataclass
+class SequenceResponse:
+  """The sequence after a request, and why a change was refused.
+
+  Attributes:
+    sequence: The robot's sequence. On a conflict it is the current one, so
+      the caller can adopt it without reading again.
+    error: Why the change was refused, or None.
+    error_code: The kind of refusal, or None.
+  """
+
+  sequence: Sequence
+  error: str | None = None
+  error_code: SequenceError | None = None
+
+
+@dataclasses.dataclass
 class RenderSequenceScriptQuery:
   """Query to render an authored sequence of steps into one script."""
 
