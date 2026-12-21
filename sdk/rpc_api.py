@@ -1343,6 +1343,12 @@ class VisualTrajectoryLibraryEntry:
       default_factory=lambda: np.empty(0)
   )
 
+  # The original recording's frame number of this entry's frame 0. A trimmed
+  # visual trajectory comes back renumbered from 0, so its frame i is frame
+  # original_start_frame + i of the original. None on an entry that was not
+  # loaded from the library, or that came from a robot too old to report it.
+  original_start_frame: int | None = None
+
 
 @dataclasses.dataclass
 class VisualTrajectoryMetadataEntry:
