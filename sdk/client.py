@@ -502,7 +502,12 @@ class QueryClient:
     return result
 
   def get_recorded_applied_force(
-      self, entry_id: str
+      self,
+      entry_id: str,
+      *,
+      payload_mass_kg: float = 0.0,
+      payload_com_tcp: tuple[float, float, float] | None = None,
+      kp_phys: tuple[float, ...] | None = None,
   ) -> rpc_api.RecordedAppliedForceResponse:
     """#public Get the force a recorded visual trajectory run applied.
 
@@ -511,11 +516,21 @@ class QueryClient:
 
     Args:
       entry_id: Data warehouse entry id of the run, with or without its prefix.
+      payload_mass_kg: Optional TCP payload mass (kg) to subtract from gravity.
+      payload_com_tcp: Optional payload CoM offset (m) in the TCP frame.
+      kp_phys: Optional per-joint physical stiffness (N*m/rad) for action
+        inversion q_action = q + tau_ext / kp_phys.
 
     Returns:
-      Response containing the applied force at each step of the run.
+      Response containing the applied force (and optional inverted actions) at
+      each step of the run.
     """
-    query = rpc_api.RecordedAppliedForceQuery(entry_id=entry_id)
+    query = rpc_api.RecordedAppliedForceQuery(
+        entry_id=entry_id,
+        payload_mass_kg=payload_mass_kg,
+        payload_com_tcp=payload_com_tcp,
+        kp_phys=kp_phys,
+    )
     result = _rpc_call(self._rpc_client, "query.recorded_applied_force", query)
     assert isinstance(result, rpc_api.RecordedAppliedForceResponse)
     return result
@@ -5043,6 +5058,52 @@ class Robot:
   def progress_trainer(self) -> ProgressPredictionTrainerClient:
     """#public Client for progress prediction model training."""
     return ProgressPredictionTrainerClient(self._training_client)
+
+  def set_payload(
+      self,
+      mass_kg: float,
+      com_tcp: tuple[float, float, float] | None = None,
+  ) -> rpc_api.PayloadResponse:
+    """#public Set the active TCP payload mass (kg) and optional CoM offset (m).
+
+    Ramps gravity compensation smoothly onto the arm service.
+    """
+    req = rpc_api.SetPayloadRequest(mass_kg=mass_kg, com_tcp=com_tcp)
+    result = _rpc_call(self._base_client, "payload.set", req)
+    assert isinstance(result, rpc_api.PayloadResponse)
+    return result
+
+  def get_payload(self) -> rpc_api.PayloadResponse:
+    """#public Return the active TCP payload mass (kg) and CoM offset (m)."""
+    result = _rpc_call(self._base_client, "payload.get")
+    assert isinstance(result, rpc_api.PayloadResponse)
+    return result
+
+  def estimate_payload(
+      self,
+      *,
+      apply: bool = False,
+  ) -> rpc_api.PayloadResponse:
+    """#public Estimate TCP payload mass via a gentle bidirectional weigh wiggle.
+
+    Args:
+      apply: If True, immediately ramp the estimated payload onto the arm.
+    """
+    req = rpc_api.EstimatePayloadRequest(apply=apply)
+    start = _rpc_call(self._base_client, "payload.estimate_start", req)
+    assert isinstance(start, rpc_api.PayloadResponse)
+    if start.error:
+      return start
+    deadline = time.monotonic() + 10.0
+    while time.monotonic() < deadline:
+      result = _rpc_call(self._base_client, "payload.estimate_status")
+      assert isinstance(result, rpc_api.PayloadResponse)
+      if result.error or not result.in_progress:
+        return result
+      time.sleep(0.05)
+    return rpc_api.PayloadResponse(
+        error="timed out waiting for payload estimation"
+    )
 
   def add_visual_pose_from_frame(
       self,

@@ -3198,9 +3198,16 @@ class RecordedAppliedForceQuery:
 
   Attributes:
     entry_id: Data warehouse entry id of the run, with or without its prefix.
+    payload_mass_kg: Optional TCP payload mass (kg) to subtract from gravity.
+    payload_com_tcp: Optional payload CoM offset (m) in the TCP frame.
+    kp_phys: Optional per-joint physical stiffness (N*m/rad) for action
+      inversion q_action = q + tau_ext / kp_phys.
   """
 
   entry_id: str
+  payload_mass_kg: float = 0.0
+  payload_com_tcp: tuple[float, float, float] | None = None
+  kp_phys: tuple[float, ...] | None = None
 
 
 @dataclasses.dataclass
@@ -3218,6 +3225,10 @@ class RecordedAppliedForceResponse:
     applied_forces: [steps] float array of force in newtons, 0 for the steps
       before the first value.
     step_seconds: Time between steps.
+    external_efforts: [steps, joints] payload-compensated external joint torque
+      in N*m (measured minus arm+payload gravity).
+    virtual_joint_actions: [steps, joints] force-equivalent virtual joint
+      targets q + tau_ext / kp_phys when kp_phys was supplied.
     error: Why the force is unavailable, otherwise None.
   """
 
@@ -3225,6 +3236,51 @@ class RecordedAppliedForceResponse:
   motion_type: TrajectoryMotionType | None = None
   applied_forces: np.ndarray | None = None
   step_seconds: float | None = None
+  external_efforts: np.ndarray | None = None
+  virtual_joint_actions: np.ndarray | None = None
+  error: str | None = None
+
+
+@dataclasses.dataclass
+class SetPayloadRequest:
+  """Request to set the active TCP payload on the arm service.
+
+  Attributes:
+    mass_kg: Payload mass in kilograms (clamped >= 0).
+    com_tcp: Optional payload centre-of-mass offset (m) in the TCP frame.
+  """
+
+  mass_kg: float
+  com_tcp: tuple[float, float, float] | None = None
+
+
+@dataclasses.dataclass
+class EstimatePayloadRequest:
+  """Request to estimate TCP payload mass via a gentle weigh wiggle.
+
+  Attributes:
+    apply: If True, immediately ramp the estimated payload onto the arm.
+  """
+
+  apply: bool = False
+
+
+@dataclasses.dataclass
+class PayloadResponse:
+  """Response describing the active or estimated TCP payload.
+
+  Attributes:
+    mass_kg: Payload mass in kilograms.
+    com_tcp: Payload centre-of-mass offset (m) in the TCP frame.
+    applied: Whether the payload is now active on the arm service.
+    in_progress: Whether a payload estimation wiggle is still running.
+    error: Error message if the request failed, otherwise None.
+  """
+
+  mass_kg: float = 0.0
+  com_tcp: tuple[float, float, float] = (0.0, 0.0, 0.0)
+  applied: bool = False
+  in_progress: bool = False
   error: str | None = None
 
 
