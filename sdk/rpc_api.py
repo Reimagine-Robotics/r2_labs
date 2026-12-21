@@ -2168,15 +2168,44 @@ class ReplayNotebookCellsResponse:
   missing_ticket_ids: list[str] = dataclasses.field(default_factory=list)
 
 
+# The behaviours a sequence step can run.
+SEQUENCE_BEHAVIOUR_TYPES: frozenset[str] = frozenset(
+    {
+        "trajectory_motion",
+        "visual_trajectory_motion",
+        "visual_pose_motion",
+        "wait_for_object",
+        "hold_still",
+    }
+)
+
+
 @dataclasses.dataclass
 class SequenceStep:
-  """One authored step to render into a sequence script."""
+  """One authored step of a sequence."""
 
   behaviour_type: str
   request_data: dict[str, Any] | None = None
   # None routes the step to the sequence's default (connected) robot host; a
   # value targets that robot, so a sequence can span more than one.
   host: str | None = None
+  # Identifies the step within a stored sequence, which requires it; rendering
+  # a script ignores it.
+  id: str | None = None
+
+
+@dataclasses.dataclass
+class Sequence:
+  """An editable, ordered list of steps.
+
+  Attributes:
+    revision: Goes up by one on every accepted change; 0 for a sequence never
+      written.
+    steps: The steps, in order.
+  """
+
+  revision: int = 0
+  steps: list[SequenceStep] = dataclasses.field(default_factory=list)
 
 
 @dataclasses.dataclass
