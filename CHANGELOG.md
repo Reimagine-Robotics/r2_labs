@@ -9,6 +9,38 @@ hand. Contributors record changes by adding a fragment on their PR (`changie new
 or the `/changelog` command).
 
 
+## v0.48.0 - 2026-12-22
+### SDK
+#### Breaking
+* Remove the `controller` parameter from `trajectory_motion` and the `JointPositionsController` enum: every behaviour now runs under the Ruckig controller, and SDKs older than this release can no longer call `trajectory_motion` against this backend.
+* Remove arm selection, since each robot stack drives a single arm: `ArmSide`, `ArmSelection` and `ArmExecutor` are gone, behaviour methods no longer take `arm`, and `Robot` no longer takes `primary_arm` or offers `left_arm`/`right_arm`; the MCP server no longer reads `R2_PRIMARY_ARM`.
+* Remove `ArmClient` and `robot.arm`: call behaviours on `robot.behaviour`, which takes the same arguments, and check for objects with `robot.query.can_see_object`, which waits up to 30 s by default rather than 15 s.
+#### Added
+* `robot.visual_trajectory_recording.record(name)` records the wrist camera and arm state around ordinary scripted motion and saves it as a visual trajectory, so a script can author one without TEACH mode.
+* A visual trajectory or visual pose motion reports how its visual matching went (match outcome counts and the longest run it moved without a usable match): `future.result().info.visual_motion_report` on success and `BehaviourFailedError.visual_motion_report` on failure.
+* A visual trajectory replay's `visual_motion_report` says how closely the arm followed the recorded path: the `max_dtw_path_cost` it was held to and the peak commanded and sensed path costs it reached.
+* Hold the arm still until the operator presses a cuff button, turns or presses the cuff knob, or presses a foot pedal, with `robot.behaviour.hold_and_wait_for_input(inputs)`.
+* Record an episode of the operator driving the arm with the SpaceNav until they press a chosen cuff button or pedal, with `robot.behaviour.record_data(entry_prefix, stop_inputs)`, optionally held as a pending episode until it is saved.
+* Let `online_skill_behavior` take `success_conditions`, such as `rpc_api.WristNear`, that end the skill as a rewarded success, and report whether it succeeded in the ticket's result data.
+* `visual_trajectory_library.load_entry` now reports which frame of the original recording a trimmed visual trajectory starts at, as `original_start_frame`.
+### Extension
+#### Added
+* A Versions section in the sidebar shows the extension and robot versions, and flags a mismatch with a link to install the matching extension.
+* A Payload card in the Robot Status sidebar to measure, set, and clear active TCP payload mass.
+#### Fixed
+* A Sequence step added from a trajectory or visual trajectory run with Gripper set to Hold now holds the gripper when the Sequence runs, instead of opening and closing it as recorded.
+### Backend
+#### Added
+* Adding RPC calls to query and modify any pending staged episodes.
+* IDE now has a new tab for Pending epispodes that have been recorded but not yet committed to the Data Warehouse. Here you can modify the episodes.
+* A visual trajectory replay tracks the peak commanded and sensed path costs it reached, for its motion report.
+* The cuff pad's screen shows the arm's state (OFF, READY, TEACH, TELEOP) in a colour per state, with HOLD and REC indicators for the hold button and trajectory recording, and OFFLINE when the robot stops reporting.
+* Runtime TCP payload compensation and sensorless mass estimation via ArmModel, SDK (`get_payload`, `set_payload`, `estimate_payload`), and REST (`/robot/payload`, `/robot/payload/estimate`).
+#### Changed
+* Run learned behaviours, teleop, teach mode and data recording under the Ruckig joint-position controller like every other behaviour; saved episodes still carry a `joint_positions_controller` tag naming the controller.
+* Replay notebook cells and sequence scripts call `robot.behaviour` instead of `robot.arm`, so a replayed `go_to_joints` step now runs instead of failing.
+* Train the online skill by DDPG, and let the operator end it from the cuff pad: the knob for a success, button C for a failure.
+
 ## v0.47.0 - 2026-12-15
 ### Backend
 #### Changed

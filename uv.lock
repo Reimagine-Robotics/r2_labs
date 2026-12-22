@@ -1354,7 +1354,7 @@ wheels = [
 
 [[package]]
 name = "r2-labs"
-version = "0.47.0"
+version = "0.48.0"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
