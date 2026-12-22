@@ -7,6 +7,7 @@ def register_all(server: FastMCP) -> None:
   """Import all tool modules to register their tools with the server."""
   from r2_labs.mcp_server import resources
   from r2_labs.mcp_server.tools import (
+      annotation,
       behaviour,
       control,
       library,
@@ -17,4 +18,4 @@ def register_all(server: FastMCP) -> None:
   )
 
   del resources, behaviour, control, library, navigation, recording, status
-  del trainer
+  del annotation, trainer
