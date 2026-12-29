@@ -2182,7 +2182,12 @@ SEQUENCE_BEHAVIOUR_TYPES: frozenset[str] = frozenset(
 
 @dataclasses.dataclass
 class SequenceStep:
-  """One authored step of a sequence."""
+  """One step of a sequence: which behaviour to run, and its settings.
+
+  Make one with `sequence_steps`, such as `sequence_steps.trajectory("wave")`.
+  `request_data` holds the settings, named the way the behaviour itself names
+  them, for example `{"trajectory_name": "wave", "motion_type": "FULL"}`.
+  """
 
   behaviour_type: str
   request_data: dict[str, Any] | None = None

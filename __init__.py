@@ -7,7 +7,7 @@ This package provides:
 - Data models for queries and responses (rpc_api)
 """
 
-from r2_labs.sdk import client, futures, rpc_api  # noqa: F401
+from r2_labs.sdk import client, futures, rpc_api, sequence_steps  # noqa: F401
 from r2_labs.sdk.client import BehaviourClient  # noqa: F401
 from r2_labs.sdk.client import (
     AppliedForceLimitError,
