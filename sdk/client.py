@@ -5077,6 +5077,12 @@ class Robot:
     assert isinstance(result, rpc_api.PayloadResponse)
     return result
 
+  def get_joint_zero(self) -> rpc_api.JointZeroResponse:
+    """#public Return the arm's joint zero offsets and when it was zeroed."""
+    result = _rpc_call(self._base_client, "joint_zero.get")
+    assert isinstance(result, rpc_api.JointZeroResponse)
+    return result
+
   def estimate_payload(
       self,
       *,

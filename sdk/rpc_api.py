@@ -2275,6 +2275,23 @@ class JointZeroingQuery:
 
 
 @dataclasses.dataclass
+class JointZeroResponse:
+  """The arm's joint zero offsets.
+
+  Attributes:
+    supported: Whether the arm can zero its joints with `joint_zeroing`.
+    offsets: The arm's offset for each joint (rad), or None when it has none
+      set.
+    last_zeroed_at: When a full joint zeroing set the offsets, seconds since
+      the epoch, or None when they were set some other way.
+  """
+
+  supported: bool
+  offsets: list[float] | None
+  last_zeroed_at: float | None
+
+
+@dataclasses.dataclass
 class CameraCalibrationQuery:
   """Calibrate a camera's pose by sampling it at many arm poses.
 
