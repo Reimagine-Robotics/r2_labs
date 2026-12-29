@@ -1358,23 +1358,6 @@ class EvalClient:
     return result
 
 
-class ZeroingClient:
-  """#public Client for the arms' joint zeroing status."""
-
-  def __init__(self, rpc_client: client.BaseClient) -> None:
-    self._rpc_client = rpc_client
-
-  def get_status(self) -> rpc_api.ZeroingStatusResponse:
-    """#public Whether each arm is zeroed, and into which joint frame.
-
-    Zeroing lasts until the arm's next enable, so a STOP or a power cycle
-    returns the arm to its firmware frame until it is zeroed again.
-    """
-    result = _rpc_call(self._rpc_client, "zeroing.get_status")
-    assert isinstance(result, rpc_api.ZeroingStatusResponse)
-    return result
-
-
 class CalibrationClient:
   """#public Client for camera calibrations: what is staged, applied and in use.
 
@@ -3754,9 +3737,9 @@ class BehaviourClient:
 
     Calibrates every arm joint against its hard stop, so joint positions are
     true angles. A joint's reading can shift when the arm powers on or is
-    stopped, since STOP resets it; the calibration lasts until the arm's next
-    enable. The arm moves through each joint's range, starting from wherever it
-    is, so the workspace must be clear. Takes one to two minutes.
+    stopped, so zero again after either. The arm moves through each joint's
+    range, starting from wherever it is, so the workspace must be clear. Takes
+    one to two minutes.
 
     Args:
       timeout_seconds: Maximum seconds to wait for joint zeroing. None allows
@@ -5013,11 +4996,6 @@ class Robot:
   def hardware_health(self) -> HardwareHealthClient:
     """#public Client for hardware health status."""
     return HardwareHealthClient(self._base_client)
-
-  @functools.cached_property
-  def zeroing(self) -> ZeroingClient:
-    """#public Client for the arms' joint zeroing status."""
-    return ZeroingClient(self._base_client)
 
   @functools.cached_property
   def calibration(self) -> CalibrationClient:
