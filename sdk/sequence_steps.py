@@ -23,6 +23,9 @@ Motion = Literal["go_to_start_first", "full", "skip_to_end"]
 # The kinds of step that play a recording, which is all a motion applies to.
 _MOTION_TYPES = ("trajectory_motion", "visual_trajectory_motion")
 
+# The kinds of step that wait or hold for a time.
+_TIMEOUT_TYPES = ("wait_for_object", "hold_still")
+
 # The library entry each kind of step runs, by the setting naming it.
 _NAME_FIELD = {
     "trajectory_motion": "trajectory_name",
@@ -164,6 +167,25 @@ def with_motion(
   data.pop("go_to_start_first", None)
   changed = dataclasses.replace(
       step, request_data={**data, **_motion_settings(motion)}
+  )
+  check(changed)
+  return changed
+
+
+def with_timeout(
+    step: rpc_api.SequenceStep, timeout_seconds: float
+) -> rpc_api.SequenceStep:
+  """The step, with `timeout_seconds`; its other settings are kept."""
+  if step.behaviour_type not in _TIMEOUT_TYPES:
+    raise ValueError(
+        f"timeout_seconds does not apply to a {step.behaviour_type} step"
+    )
+  changed = dataclasses.replace(
+      step,
+      request_data={
+          **(step.request_data or {}),
+          "timeout_seconds": timeout_seconds,
+      },
   )
   check(changed)
   return changed

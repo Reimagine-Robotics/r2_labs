@@ -13,9 +13,10 @@ def register_all(server: FastMCP) -> None:
       library,
       navigation,
       recording,
+      sequence,
       status,
       trainer,
   )
 
   del resources, behaviour, control, library, navigation, recording, status
-  del annotation, trainer
+  del annotation, sequence, trainer

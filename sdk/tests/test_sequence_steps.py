@@ -92,6 +92,15 @@ def test_changing_the_motion_keeps_the_other_request_fields():
   }
 
 
+def test_changing_the_timeout_keeps_the_other_request_fields():
+  step = sequence_steps.wait_for_object(["cup"])
+
+  changed = sequence_steps.with_timeout(step, 3)
+
+  assert changed.id == step.id
+  assert changed.request_data == {"object_names": ["cup"], "timeout_seconds": 3}
+
+
 @pytest.mark.parametrize(
     "build",
     [
@@ -100,6 +109,10 @@ def test_changing_the_motion_keeps_the_other_request_fields():
         lambda: sequence_steps.wait_for_object([]),
         lambda: sequence_steps.wait_for_object("cup"),  # type: ignore[arg-type]
         lambda: sequence_steps.with_motion(sequence_steps.hold(), "full"),
+        lambda: sequence_steps.with_timeout(sequence_steps.hold(), math.inf),
+        lambda: sequence_steps.with_timeout(
+            sequence_steps.trajectory("wave"), 3
+        ),
         lambda: sequence_steps.trajectory(
             "wave", "GO_TO_END"  # type: ignore[arg-type]
         ),

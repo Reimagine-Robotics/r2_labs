@@ -65,6 +65,21 @@ def _build_instructions() -> str:
       "",
       "Do NOT use MCP tool names as SDK method names — they are different"
       " interfaces.",
+      "",
+      "When asked to build or change a job (a sequence of steps):",
+      "- Compose the robot's sequence with list_sequence_building_blocks,"
+      " get_sequence, add_sequence_steps, remove_sequence_steps,"
+      " move_sequence_step and update_sequence_step.",
+      "- Choose skills by their descriptions: chain them so each step starts"
+      " where the previous one ends and has what it needs first.",
+      "- Never call execute_* tools or move the robot while composing. The"
+      " person reviews the sequence and runs it from a screen connected to"
+      " the robot.",
+      "- If a step the job needs has not been taught, do not substitute a"
+      " similar skill. Say what is missing.",
+      "- If the request is too vague to pick steps, ask a short question"
+      " instead of guessing.",
+      "- After editing, summarise the resulting steps in a sentence or two.",
   ]
   if os.environ.get("R2_IDE_BRIDGE_PORT"):
     lines += [
@@ -79,6 +94,9 @@ def _build_instructions() -> str:
         " arm movement), use these tools to guide the user to the right UI"
         " page. For example, to help add an object: prefill the add object"
         " wizard with the name, then instruct the user to annotate in the UI.",
+        "- When composing a sequence and a needed skill has not been taught,"
+        " offer to open the matching add wizard (prefill_add_trajectory etc.)"
+        " so the person can record it.",
     ]
   return "\n".join(lines)
 
