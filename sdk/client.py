@@ -3220,14 +3220,23 @@ class BehaviourClient:
 
   def initiate_joint_zeroing(
       self,
-      timeout_seconds: float = 360.0,
+      timeout_seconds: float | None = None,
+      joints: list[int] | None = None,
+      check_only: bool = False,
   ) -> rpc_api.BehaviourInitiatedResponse:
     """Initiate joint zeroing. Returns immediately with ticket_id.
 
     Args:
-      timeout_seconds: Maximum seconds to wait for joint zeroing.
+      timeout_seconds: Maximum seconds to wait for joint zeroing. None allows
+        enough for the number of joints zeroed.
+      joints: Joint numbers, from 1, to zero in order. None zeroes every joint.
+      check_only: Measure the joints' stops without committing new offsets,
+        failing if any joint's zero is more than 5 mrad from where the arm's
+        offsets put it.
     """
-    query = rpc_api.JointZeroingQuery(timeout_seconds=timeout_seconds)
+    query = rpc_api.JointZeroingQuery(
+        timeout_seconds=timeout_seconds, joints=joints, check_only=check_only
+    )
     result = _rpc_call(self._get_rpc_client(), "behaviour.joint_zeroing", query)
     assert isinstance(result, rpc_api.BehaviourInitiatedResponse)
     return result
@@ -3737,7 +3746,9 @@ class BehaviourClient:
 
   def joint_zeroing(
       self,
-      timeout_seconds: float = 360.0,
+      timeout_seconds: float | None = None,
+      joints: list[int] | None = None,
+      check_only: bool = False,
   ) -> sdk_futures.Future[rpc_api.TicketStatusResponse]:
     """#public Enqueue joint zeroing and return a future.
 
@@ -3748,10 +3759,19 @@ class BehaviourClient:
     is, so the workspace must be clear. Takes one to two minutes.
 
     Args:
-      timeout_seconds: Maximum seconds to wait for joint zeroing.
+      timeout_seconds: Maximum seconds to wait for joint zeroing. None allows
+        enough for the number of joints zeroed.
+      joints: Joint numbers, from 1, to zero in order. None zeroes every joint.
+      check_only: Measure the joints' stops without committing new offsets,
+        failing if any joint's zero is more than 5 mrad from where the arm's
+        offsets put it.
     """
     return self._submit_behaviour(
-        lambda: self.initiate_joint_zeroing(timeout_seconds=timeout_seconds),
+        lambda: self.initiate_joint_zeroing(
+            timeout_seconds=timeout_seconds,
+            joints=joints,
+            check_only=check_only,
+        ),
         timeout=None,
         behaviour_type="joint_zeroing",
     )

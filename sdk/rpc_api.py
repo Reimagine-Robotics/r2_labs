@@ -2261,10 +2261,17 @@ class JointZeroingQuery:
   """Calibrate every arm joint against its hard stop.
 
   Attributes:
-    timeout_seconds: Maximum time allowed for joint zeroing.
+    timeout_seconds: Maximum time allowed for joint zeroing. None allows enough
+      for the number of joints zeroed.
+    joints: Joint numbers, from 1, to zero in order. None zeroes every joint.
+    check_only: Measure the joints' stops without committing new offsets,
+      failing if any joint's zero is more than 5 mrad from where the arm's
+      offsets put it.
   """
 
-  timeout_seconds: float = 360.0
+  timeout_seconds: float | None = None
+  joints: list[int] | None = None
+  check_only: bool = False
 
 
 @dataclasses.dataclass
