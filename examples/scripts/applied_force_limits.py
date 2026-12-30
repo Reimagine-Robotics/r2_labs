@@ -1,11 +1,12 @@
 """Shows what each force limit would stop among runs you have judged.
 
 Give the data warehouse entry ids of visual trajectory runs you call good and,
-optionally, of runs you call failures. The robot works out the force each run
-applied from what it recorded. Prints, per limit, how many of each it stops,
-then a suggested max_applied_force to replay with: a margin above what nearly
-all the good runs applied, so one unusual good run does not set it. The arm
-does not move.
+optionally, of runs you call failures. Record each replay on its own with
+robot.episode_observer, whose save() returns the entry id. The robot works out
+the force each run applied from what it recorded. Prints, per limit, how many of
+each it stops, then a suggested max_applied_force to replay with: a margin above
+what nearly all the good runs applied, so one unusual good run does not set it.
+The arm does not move.
 """
 
 import collections.abc

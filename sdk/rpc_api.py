@@ -2025,10 +2025,6 @@ class TicketInfo:
   execution_mode_before: str | None = None
   execution_mode_after: str | None = None
   progress_data: dict | None = None
-  # Data warehouse entry (prefix#uuid) the run is recorded under, set once
-  # recording starts. None when the run is not recorded. A run of a single
-  # step is never saved, so its entry does not exist.
-  entry_id: str | None = None
 
   @property
   def visual_motion_report(self) -> "VisualMotionReport | None":
@@ -4041,6 +4037,18 @@ class EpisodeObserverSaveQuery:
   """Query to save the current episode with an optional entry prefix."""
 
   entry_prefix: str
+
+
+@dataclasses.dataclass
+class EpisodeObserverSaveResponse:
+  """Response after saving the current episode.
+
+  Attributes:
+    entry_id: The minted ``prefix#uuid`` entry id of the saved episode, or
+      None if there was nothing to save.
+  """
+
+  entry_id: str | None = None
 
 
 @dataclasses.dataclass

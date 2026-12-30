@@ -1,8 +1,7 @@
 """Replays a visual trajectory, optionally stopping it if the arm pushes too hard.
 
-Prints the run's data warehouse entry id, however the run ends, and the peak
-force it applied when it ends by itself; Ctrl-C cancels it. Give the ids of
-runs you judge good or bad to applied_force_limits.py to choose a limit.
+Prints how the run ended and the peak force it applied when it ends by itself;
+Ctrl-C cancels it.
 """
 
 from absl import app, flags
@@ -62,12 +61,7 @@ def main(_):
   assert ticket is not None
   peak = (ticket.result_data or {}).get("peak_applied_force")
   force = "no peak force reported" if peak is None else f"peak {peak:.1f} N"
-  if ticket.entry_id is None:
-    print(f"Unrecorded run {outcome}, {force}.")
-    return
-  # The warehouse links and applied_force_limits.py take the part after the #.
-  entry_id = ticket.entry_id.split("#")[-1]
-  print(f"Run {entry_id} {outcome}, {force}.")
+  print(f"Run {outcome}, {force}.")
 
 
 if __name__ == "__main__":

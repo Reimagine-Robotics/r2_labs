@@ -1076,14 +1076,22 @@ class EpisodeObserverClient:
     """Stop episode recording."""
     _rpc_call(self._rpc_client, "episode_observer.stop")
 
-  def save(self, entry_prefix: str) -> None:
+  def save(self, entry_prefix: str) -> str | None:
     """Save the current episode.
 
     Args:
       entry_prefix: Optional entry prefix for saving the episode.
+
+    Returns:
+      The data warehouse entry id of the saved episode, or None if there was
+      nothing to save.
     """
     query = rpc_api.EpisodeObserverSaveQuery(entry_prefix=entry_prefix)
-    _rpc_call(self._rpc_client, "episode_observer.save", query, timeout=30_000)
+    result = _rpc_call(
+        self._rpc_client, "episode_observer.save", query, timeout=30_000
+    )
+    assert isinstance(result, rpc_api.EpisodeObserverSaveResponse)
+    return result.entry_id
 
   def discard(self) -> None:
     """Discard the current episode."""
