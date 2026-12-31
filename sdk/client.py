@@ -2498,6 +2498,32 @@ class VisualTrajectoryLibraryClient:
     assert isinstance(result, rpc_api.TrimVisualTrajectoryResponse)
     return result
 
+  def set_recorded_column_height(
+      self,
+      name: str,
+      recorded_column_height_mm: float | None,
+  ) -> rpc_api.SetVisualTrajectoryColumnHeightResponse:
+    """Set or clear the column height stored on a saved trajectory.
+
+    Updates the trajectory's metadata in place without touching its frames,
+    trim window, or camera calibration.
+
+    Args:
+      name: Name of the visual trajectory to update.
+      recorded_column_height_mm: Column height in mm, or None to clear it.
+    """
+    query = rpc_api.SetVisualTrajectoryColumnHeightQuery(
+        name=name,
+        recorded_column_height_mm=recorded_column_height_mm,
+    )
+    result = _rpc_call(
+        self._rpc_client,
+        "visual_trajectory_library.set_recorded_column_height",
+        query,
+    )
+    assert isinstance(result, rpc_api.SetVisualTrajectoryColumnHeightResponse)
+    return result
+
   def update_object(
       self,
       name: str,

@@ -1372,6 +1372,9 @@ class VisualTrajectoryMetadataEntry:
   # PNG-encoded preview mask (lossless), same dimensions as preview_rgb;
   # b"" when there is no preview.
   preview_mask: bytes
+  # The robot column's height when the recording started, or None when unknown
+  # or on an entry from a robot too old to report it.
+  recorded_column_height_mm: float | None = None
 
 
 class UnsetType:
@@ -1444,6 +1447,22 @@ class TrimVisualTrajectoryQuery:
 @dataclasses.dataclass
 class TrimVisualTrajectoryResponse:
   """Response for trimming a trajectory."""
+
+  success: bool
+  error: str | None = None
+
+
+@dataclasses.dataclass
+class SetVisualTrajectoryColumnHeightQuery:
+  """Query to set or clear a saved visual trajectory's recorded column height."""
+
+  name: str
+  recorded_column_height_mm: float | None
+
+
+@dataclasses.dataclass
+class SetVisualTrajectoryColumnHeightResponse:
+  """Response for setting a trajectory's recorded column height."""
 
   success: bool
   error: str | None = None
