@@ -1349,6 +1349,11 @@ class VisualTrajectoryLibraryEntry:
   # loaded from the library, or that came from a robot too old to report it.
   original_start_frame: int | None = None
 
+  # The robot column's height when the recording started, which a replay checks
+  # the column against. None when it wasn't known, or on an entry that came from
+  # a robot too old to report it.
+  recorded_column_height_mm: float | None = None
+
 
 @dataclasses.dataclass
 class VisualTrajectoryMetadataEntry:
@@ -2025,6 +2030,8 @@ class TicketInfo:
   execution_mode_before: str | None = None
   execution_mode_after: str | None = None
   progress_data: dict | None = None
+  # Problems that didn't stop the behaviour, oldest first.
+  warnings: tuple[str, ...] = ()
 
   @property
   def visual_motion_report(self) -> "VisualMotionReport | None":

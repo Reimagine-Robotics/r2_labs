@@ -2798,6 +2798,8 @@ class BehaviourClient:
   ) -> rpc_api.TicketStatusResponse:
     """Poll until the ticket completes, fails, or times out.
 
+    Logs the ticket's warnings as they arrive.
+
     Args:
       ticket_id: The ticket ID to wait for.
       poll_interval: Seconds between status checks.
@@ -2818,6 +2820,7 @@ class BehaviourClient:
     start = time.time()
     cancel_called = False
     cancel_deadline: float | None = None
+    num_warnings_logged = 0
     while True:
       if (
           cancel_event is not None
@@ -2835,6 +2838,9 @@ class BehaviourClient:
       if status.not_found:
         raise ValueError(f"ticket not found: {ticket_id}")
       if status.info is not None:
+        for warning in status.info.warnings[num_warnings_logged:]:
+          log.warning("{}", warning)
+        num_warnings_logged = len(status.info.warnings)
         if status.info.status is rpc_api.TicketStatus.FAILED:
           data = status.info.result_data
           if isinstance(data, dict) and "max_applied_force" in data:

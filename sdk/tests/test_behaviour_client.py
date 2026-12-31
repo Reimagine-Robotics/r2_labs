@@ -1,8 +1,10 @@
 """Tests for BehaviourClient failure propagation through futures."""
 
 import pickle
+from unittest import mock
 
 import pytest
+from loguru import logger
 
 from r2_labs.sdk import client as sdk_client
 from r2_labs.sdk import rpc_api
@@ -337,3 +339,38 @@ def test_applied_force_failure_carries_the_motion_report_too() -> None:
     client.wait_for_ticket("t1")
 
   assert exc_info.value.visual_motion_report == _visual_motion_report()
+
+
+@pytest.mark.parametrize(
+    "outcome", [rpc_api.TicketStatus.COMPLETED, rpc_api.TicketStatus.FAILED]
+)
+def test_wait_for_ticket_logs_each_warning_once(
+    outcome: rpc_api.TicketStatus,
+) -> None:
+  statuses = [
+      _ticket_status(rpc_api.TicketStatus.RUNNING),
+      _ticket_status(rpc_api.TicketStatus.RUNNING),
+      _ticket_status(rpc_api.TicketStatus.RUNNING),
+      _ticket_status(outcome),
+  ]
+  for status, warnings in zip(
+      statuses, [(), ("first",), ("first",), ("first", "second {}")]
+  ):
+    assert status.info is not None
+    status.info.warnings = warnings
+  client = _make_client({})
+  logged: list[str] = []
+  sink = logger.add(
+      lambda message: logged.append(message.record["message"]), level="WARNING"
+  )
+  try:
+    with mock.patch.object(client, "get_ticket_status", side_effect=statuses):
+      if outcome is rpc_api.TicketStatus.FAILED:
+        with pytest.raises(sdk_client.BehaviourFailedError):
+          client.wait_for_ticket("t1", poll_interval=0.0)
+      else:
+        client.wait_for_ticket("t1", poll_interval=0.0)
+  finally:
+    logger.remove(sink)
+
+  assert logged == ["first", "second {}"]
